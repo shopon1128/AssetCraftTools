@@ -1,0 +1,5 @@
+# 音源生成(sound/)と2D画像生成(image/・sprite/)が使う。Blender 側のコードはここに含めない(Blender 同梱の Python で動かすため)
+numpy>=2.0
+scipy>=1.14
+# 参考作品(GRADIENT 13.0・MyRogueTD 12.3)で出力が一致することを確かめた版以上
+pillow>=12.3

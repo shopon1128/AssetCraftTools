@@ -1,0 +1,17 @@
+# 公開するのは Claude_CraftTools/ と、リポジトリの入口になる README だけ。
+# 除外する物を並べる形だと、作業用のファイルを新しく置いたときに書き忘れて公開してしまうため、
+# いったん全部を除外してから、公開する物だけを戻す。
+/*
+!/.gitignore
+!/README.md
+!/Claude_CraftTools/
+
+# マシン固有の環境と、自動でできるファイル
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.claude/settings.local.json
+
+# 確認画面で入れた赤入れ(作業中のメモ)
+/Claude_CraftTools/Tools/CraftData/review/

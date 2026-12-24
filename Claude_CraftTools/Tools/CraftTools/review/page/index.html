@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>赤入れ</title>
+<link rel="stylesheet" href="/page.css">
+<script src="/page.js" type="module"></script>
+</head>
+<!-- 見せる部品は body の data-kind(image・motion・sound)で切り替える。for-* は、その種類のときだけ出す -->
+<body>
+<nav aria-label="確かめるもの">
+  <div id="tabs" role="group" aria-label="種類"></div>
+  <div id="list"></div>
+</nav>
+
+<main>
+  <header>
+    <h1 id="title"></h1>
+    <div class="tools for-pen">
+      <button type="button" id="undo" title="⌘Z">1つ戻す</button>
+      <button type="button" id="clear">赤を全部消す</button>
+      <span class="zoom">
+        <button type="button" id="zoomOut" aria-label="縮小">−</button>
+        <output id="zoomValue"></output>
+        <button type="button" id="zoomIn" aria-label="拡大">+</button>
+        <button type="button" id="zoomFit">全体を表示</button>
+      </span>
+    </div>
+  </header>
+
+  <div id="stage" class="for-pen">
+    <div id="sheet">
+      <img id="picture" class="for-image" alt="" draggable="false">
+      <canvas id="cell" class="for-motion"></canvas>
+      <svg id="ink" aria-hidden="true"></svg>
+    </div>
+  </div>
+
+  <section class="player for-motion" aria-label="動きの再生">
+    <div id="rows" class="choices" role="group" aria-label="向き"></div>
+    <div id="frames" role="slider" tabindex="0" aria-label="コマ" aria-valuemin="1"></div>
+    <div class="tools">
+      <button type="button" id="motionPlay" class="play">再生</button>
+      <span class="zoom">
+        <button type="button" id="framePrev">前のコマ</button>
+        <output id="frameValue"></output>
+        <button type="button" id="frameNext">次のコマ</button>
+      </span>
+      <span id="speeds" class="choices" role="group" aria-label="速さ"></span>
+      <button type="button" id="backdrop" aria-pressed="false">背景を暗く</button>
+    </div>
+  </section>
+
+  <section class="player for-sound" aria-label="音の再生">
+    <canvas id="wave" role="slider" tabindex="0" aria-label="再生する位置" aria-valuemin="0"></canvas>
+    <div class="tools">
+      <button type="button" id="soundPlay" class="play">再生</button>
+      <button type="button" id="soundRestart">最初から</button>
+      <button type="button" id="soundLoop" aria-pressed="false">くり返す</button>
+      <output id="soundTime"></output>
+    </div>
+  </section>
+
+  <p id="empty" hidden></p>
+</main>
+
+<aside>
+  <label for="comment" id="commentLabel"></label>
+  <textarea id="comment" placeholder="例: 丸を付けた所をもっと細く"></textarea>
+  <div class="tools for-position"><button type="button" id="position"></button></div>
+  <p id="status" role="status"></p>
+  <p id="problem" class="failed" role="alert" hidden></p>
+  <p id="older" hidden>作り直す前のものへの赤入れが、まだ対応待ちで残っています。</p>
+  <p id="help" class="hint"></p>
+  <p class="hint">書いたものは自動で保存されます。全部見終えたら、Claude のチャットで「確認して」と送ってください。</p>
+</aside>
+</body>
+</html>

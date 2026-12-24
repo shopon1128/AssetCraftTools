@@ -1,0 +1,44 @@
+# ボスの頭(真後ろ・上向き)。後ろ髪は毛先(足元近く)まで描く。後ろ姿では立体の後ろ髪を使わない
+# 毛先の色は立体の後ろ髪と同じ高さで変える(30行目から影、34行目から黒く染まる)
+# 黒い線は外周と、横の房と後ろ髪の境目だけ。毛束の境目は影の色で薄く引く(黒だと線が多すぎる)
+.............KKK............
+..........KKKAAaKKK.........
+.......KKKAAAAAAAAaKKK......
+.....KKAAAAAAAAAAAAAAaK.....
+....KAAAAaAAAAAAAAaAAAaK....
+....KAAaaAAAAAAAAAaaaAAaK...
+...KAAaAAAAAAAAAAAAAaaAaK...
+...KAaAAAAAAAAAAAAAAAaaaK...
+..KAaAAAAAAAAAAAAAAAAAaaaK..
+..KAaAAAAAAAAAAAAAAAAAaaaK..
+..KAaAAAAAAAAaAAAAAAAAaaAaK.
+.KaaaKAAAAAAAaAAAAAAAAKaaaK.
+.KAAaKAAAaAAAaAAAAaAAaKAAaK.
+.KAAaKAAAaAAaaAAAAaAAaKAAaK.
+.KAAaKAAaaAAaaAAAaaAAaKAAaK.
+.KAAaKAAaaAAaaAAAaaAAaKAAaK.
+.KAAaKAAaaAAaaAAAaaAAaKAAaK.
+.KAAaKAAaaAAaaAAAaaAAaKAAaK.
+.KAAaKAAaaAAaaAAAaaAAaKAAaK.
+.KAAaKAAaaAAaaAAAaaAAaKAAaK.
+.KAAaKAaaAAAaaAAAAaaAaKAAaK.
+.KAAaKAaaAAAaaAAAAaaAaKAAaK.
+.KAAaKAaaAAAaaAAAAaaAaKAAaK.
+.KAAaKAaaAAAaaAAAAaaAaKAAaK.
+.KAAaKAaaAAAaaAAAAaaAaKAAaK.
+.KAAaKAaaAAAaaAAAAaaAaKAAaK.
+.KAAaKAaaAAAaaAAAAaaAaKAAaK.
+.KAAaKAaaAAAaaAAAAaaAaKAAaK.
+.KAAaKAaaAAAaaAAAAaaAaKAAaK.
+.KAAaKAaaAAAaaAAAAaaAaKAAaK.
+.KaaaKaaaAAaaaAAAaaaaaKaaaK.
+.KaaaKaaaAAaaaAAAaaaaaKaaaK.
+.KaaaKaaaAAaaaAAAaaaaaKaaaK.
+.KaaaKaaaAAaaaAAAaaaaaKaaaK.
+.KaaaKaaaaaaaaAaaaaaaaKaaaK.
+.KaaaKaaaaaaaaAaaaaaaaKaaaK.
+KaaaaKQQaaaaaaaaaaaaQQKaaaaK
+KAaQQKKKKQQQQKQQQQQKKKKQQaAK
+KAaQQK...KQQK.KQQQK...KQQaAK
+KaKQQK....KK...KKK....KQQKaK
+.K.KK..................KK.K.
