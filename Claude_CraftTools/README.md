@@ -24,9 +24,9 @@ Unity プロジェクトのルート(`Assets/` がある場所)で:
 
 ```sh
 # 1. コピー(.claude と Tools だけ。README などはプロジェクトの同名ファイルを上書きしないよう持ち込まない。
-#    .venv はマシン固有、CraftData/review は配布元で試した赤入れなのでコピーしない)
+#    .venv はマシン固有、CraftData は配布元で試した素材や赤入れなのでコピーしない)
 SRC=<このフォルダ>
-rsync -a --exclude '.venv' --exclude '__pycache__' --exclude '.DS_Store' --exclude 'CraftData/review' "$SRC/.claude" "$SRC/Tools" ./
+rsync -a --exclude '.venv' --exclude '__pycache__' --exclude '.DS_Store' --exclude 'CraftData' "$SRC/.claude" "$SRC/Tools" ./
 
 # 2. Python の仮想環境を作る(numpy・scipy・Pillow を入れる。初回のみ・要ネット接続)
 sh Tools/CraftTools/setup.sh          # [SETUP-OK] が出れば成功

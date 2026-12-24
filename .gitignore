@@ -15,5 +15,6 @@ __pycache__/
 .DS_Store
 .claude/settings.local.json
 
-# 確認画面で入れた赤入れ(作業中のメモ)
-/Claude_CraftTools/Tools/CraftData/review/
+# プロジェクトごとのデータ(定義・確認用の画像・赤入れ)。配布元で試した物を公開すると、
+# コピー先の確認画面に関係のない素材が並ぶため、フォルダごと除外する
+/Claude_CraftTools/Tools/CraftData/
