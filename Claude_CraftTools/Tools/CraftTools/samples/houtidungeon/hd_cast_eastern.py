@@ -11,7 +11,7 @@ from dataclasses import replace
 import hd_gear as g
 import hd_parts as hp
 from hd_body import CHIBI, Body, Character, IdleStyle, Pose, nudge
-from sprite_api import Ball, Drawable, add, normalize, tube
+from sprite_api import Ball, Drawable, Vec3, add, normalize, tube, tuck
 
 MIKO_COLORS = {
     **hp.BASE_COLORS,
@@ -27,11 +27,18 @@ MIKO_COLORS = {
 }
 MIKO_TOP = [(25.0, 5.0, 3.8), (19.0, 5.8, 4.4), (14.5, 6.4, 4.8)]
 HAKAMA_RED = [(15.0, 6.8, 5.2), (8.0, 8.6, 6.4), (1.5, 9.8, 7.4)]
+FORWARD: Vec3 = (0.0, 1.0, 0.0)  # 体の正面の向き(ローカル)
+FRONT_VIEW_MIN = 0.5  # 正面の向きの、手前への成分がこれより大きければ「前から見える」(SE 0.71・S 1.0・SW 0.71。真横は 0)
 
 
 def build_miko(body: Body) -> list[Drawable]:
     top = hp.garment(body, MIKO_TOP, "W", "w", patches=lambda tz: [hp.band(tz(25.0), tz(19.0), "R", "r", az=(-7, 7))])
     hakama = hp.garment(body, HAKAMA_RED, "R", "r", grounded=True, sway_gain=0.5)
+    hair = hp.back_hair(body, 26.0, 6.6, "D", "d", gain=0.7)
+    if body.frame.dir(FORWARD)[1] > FRONT_VIEW_MIN:
+        # 前から見ると、長い髪は袴の後ろに隠れる。奥行きは部品の中心どうしで比べ、髪は中心が高いぶん手前と判定されやすい。
+        # 正面では袴とほぼ同じ値になり、呼吸のたびに順が入れ替わって、髪が袴の前に出たり消えたりしていた
+        tuck([hair], hakama)
     right, left = hp.arms(body, "W", "w", "S", "s", radii=(1.9, 2.8, 3.8))
     face = hp.Face(eye="round", iris="E")
     stick, wand_top, d = g.staff(body, "F", "f", below=3.0, above=11.0)
@@ -40,7 +47,7 @@ def build_miko(body: Body) -> list[Drawable]:
         hp.shadow(body),
         hakama,
         top,
-        hp.back_hair(body, 26.0, 6.6, "D", "d", gain=0.7),
+        hair,
         tube(body.up((0.0, -6.8, 24.0)), body.up((0.0, -7.6, 20.5)), body.r(1.8), body.r(1.8), "W", "w", bias=0.5),
         *right,
         *stick,
