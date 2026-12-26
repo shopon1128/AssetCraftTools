@@ -94,6 +94,22 @@ def profile_blade(flat: float = 0.55) -> list[Vec2]:
     ]
 
 
+def profile_plate(thickness_ratio: float, edge_steps: int = 6) -> list[Vec2]:
+    """縁の丸い板の断面。u が板の幅、v が厚み。thickness_ratio は 厚み ÷ 幅(0〜1).
+
+    楕円にすると縁が尖って見えるので、両端が半円の形にする。
+    edge_steps は半円の分割数。6 なら隣の面と 30 度で、滑らかに見える角度(mesh.data.SMOOTH_ANGLE)に収まる。
+    """
+    if not 0.0 < thickness_ratio < 1.0:
+        raise ValueError(f"板の 厚み ÷ 幅 は 0〜1 の間({thickness_ratio})")
+    points: list[Vec2] = []
+    for side, start in ((1.0, -0.5 * math.pi), (-1.0, 0.5 * math.pi)):
+        for i in range(edge_steps + 1):
+            angle = start + math.pi * i / edge_steps
+            points.append((side * (1.0 - thickness_ratio) + thickness_ratio * math.cos(angle), math.sin(angle)))
+    return points
+
+
 # ----------------------------------------------------------------------
 # 断面を並べた筒
 # ----------------------------------------------------------------------
@@ -204,3 +220,24 @@ def straight_cylinder(name: str, axis: str, start: Vec3, end: Vec3, radius: floa
     diameter = radius * 2.0
     size = (diameter, diameter, diameter)
     return Loft(name, axis, profile_round(segments), [Section(start, size), Section(end, size)], material)
+
+
+def ellipsoid(name: str, axis: str, center: Vec3, size: Vec3, material: str, segments: int = ROUND_SEG, steps: int = 12) -> Loft:
+    """楕円体(風防・ふくらみ・丸い先端)。size は全幅 (X, Y, Z)、steps は axis 方向の分割数.
+
+    両端の極は axis の向きに来る。極は面が集まって陰影が乱れやすいので、目立たない向きの axis を選ぶ。
+    """
+    along = _AXES[axis][0]
+
+    def at(offset: float) -> Vec3:
+        point = list(center)
+        point[along] += offset
+        return (point[0], point[1], point[2])
+
+    half = size[along] * 0.5
+    sections = []
+    for i in range(1, steps):
+        angle = math.pi * i / steps
+        ring = math.sin(angle)
+        sections.append(Section(at(-half * math.cos(angle)), (size[0] * ring, size[1] * ring, size[2] * ring)))
+    return Loft(name, axis, profile_round(segments), sections, material, apex_start=at(-half), apex_end=at(half))

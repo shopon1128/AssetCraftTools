@@ -6,6 +6,7 @@
 """
 
 from arranger import BAR, Arp, Bass, Bus, Comp, Drums, Instrument, Melody, Pad, Section, Song, last_bar, once, shift_octave
+from band import BrassPreset
 from sfx import Layer, SeDef
 from synth import MalletPreset, WindPreset
 
@@ -18,6 +19,6 @@ __all__ = [
     "BAR", "once", "last_bar", "shift_octave",
     # SE(ドラムの1打にも使える)
     "SeDef", "Layer",
-    # 自作の音色(組み込みの名前に無い板・吹く楽器を、本体を直さずに作る)
-    "MalletPreset", "WindPreset",
+    # 自作の音色(組み込みの名前に無い板・吹く楽器・金管を、本体を直さずに作る)
+    "MalletPreset", "WindPreset", "BrassPreset",
 ]

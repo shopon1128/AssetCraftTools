@@ -1,7 +1,7 @@
 # BGM・ジングルの書き方
 
 BGM は `Song`(曲)= `Bus`(パートの音の通り道)の辞書 + `Section`(区間)の並び で書く。各区間は「パート名 → パートの譜面」を持つ。
-**このファイルが書式の正。** 実装は `Tools/CraftTools/sound/arranger.py`。書き方の手本は `Tools/CraftTools/samples/` に4つある。
+**このファイルが書式の正。** 実装は `Tools/CraftTools/sound/arranger.py`。書き方の手本は `Tools/CraftTools/samples/` に5つある。
 **どれも書き方の参考で、音色・ジャンル・刻みを写すためのものではない**(7章)。
 
 | 手本 | 作風 | 書き方の見どころ |
@@ -10,6 +10,7 @@ BGM は `Song`(曲)= `Bus`(パートの音の通り道)の辞書 + `Section`(区
 | `samples/gohassha/sound_defs.py` | ゆるい絵柄のブラックユーモア → ウクレレ・口笛・リコーダー・木琴の日常ポップ(タイトル・インゲーム・リザルト) | 生楽器寄りの音色(`pluck` `additive` `fm`)・スウィング・ストローク・SeDef で自作した打楽器 |
 | `samples/hoshitsumugi/sound_defs.py` | 夜の天文台で星図を紡ぐ幻想的なリズムゲーム → ピアノとヴァイオリンが主役の室内楽(ループしない3曲) | クラシックの音色(`piano` `bowed`)・ペダル・声部をつなぐ和音・ホールの残響・ドラムなしで拍を出す書き方 |
 | `samples/magicdungeon/sound_defs.py` | 可愛い絵の暴力的な地下迷宮 → 木琴・トイピアノ・ファゴットを短調と歪みで追い詰める側へ倒した6曲(タイトル・探索・敵の群れ・ボス3段) | 叩く板と吹く楽器(`mallet` `wind`)・石の地下室の残響・よれるオルゴール・バスの歪み・曲どうしの音量差・全曲で使い回すバスの表 |
+| `samples/airfun/airfun_music.py`(`sound_defs.py` が読み込む) | おもちゃの飛行機で空を飛ぶ冒険活劇 → トランペットとトロンボーンが歌うブラス+バンド(タイトル・出撃準備・戦闘・リザルト・強敵・お祭り・成功のジングル) | 金管とエレキベース(`brass` `ebass`)・生のドラムセット・奏法の印・同時に鳴らす音(`+`)・主題を2つ決めて全曲で使い回す |
 
 1章の例と BattleAI の作り(キックとベースが土台・ディレイ・サイドチェーン)は**電子音楽の作り方**。生楽器の曲をこの形で書くと、楽器を替えても電子っぽく聞こえる(7章「電子っぽさの元」)。
 
@@ -67,12 +68,15 @@ SONGS = [BGM_FIELD]
 
 - パターン(メロディ以外)は、1小節分なら毎小節くり返す。それより長ければその長さでくり返す。**区間の長さを割り切れる長さ**にする
 - パターンでは、空白と `|` は無視されるので、見やすさのための区切りに使える。それ以外の決められていない文字は打ち間違いとして止まる
+- メロディの**奏法の印**は、長さの後ろに付ける: `'` = 短く切る / `~` = 次の音へつなげる / `>` = 強く(`"D5:2'> E5:2~"` のように組み合わせてよい)。印が無い音は、どれも同じ割合で鳴る。管楽器は音の切り方で表情が決まるので、印を付けないと棒読みに聞こえる
+- メロディで**同時に鳴らす音**は `+` でつなぐ(`"D5+F#5+A5:4"`)。管楽器の合奏の「バンッ」という和音に使う
 - 補助関数: `once("x", 8)` = 8小節の頭で1回だけ(クラッシュなど) / `last_bar(通常, フィル, 8)` = 最後の1小節だけフィルイン / `shift_octave(メロディの譜面, 1)` = 音をすべて1オクターブ上げた譜面(同じ旋律を別の楽器で重ねるとき、譜面を書き写さずに済む)
 - `Section(riser=True)` = 区間全体でノイズが上昇する盛り上げ / `fade_in=True` = 区間の音量を0から上げる
 - `Song(space=…)` = 残響の部屋。長さは `reverb_decay`。部屋を足すときは `synth.REVERB_SPACES` と `sfx._SE_SPACE_TIMES` に1行ずつ
   - `"plain"`(既定)= 一様に減る簡易リバーブ。電子音の曲に馴染む
   - `"hall"` = コンサートホール(プリディレイ・左右別々の初期反射・高い音ほど早く消える残響)。生楽器の曲向け。手本の `Song(hall=True)` は同じ意味の古い書き方で、両方を書くと止まる
   - `"dungeon"` = 石の地下室・通路(早く密な反射・向かい合った壁の間を往復する「ビィン」・高い音が吸われた暗い残響)
+  - `"outdoor"` = 屋外(まばらに、遅れて転がって返るこだま)。爆発・砲声の SE のためのもので、曲に使ったことはまだ無い
 - `Song(beats_per_bar=3)` = 3拍子。1小節が16分音符 12個になり、メロディもパターンも 12 を単位に数える(`BAR` は4拍子の 16 のまま。`once(…, beats_per_bar=3)`)
 - `Song(wow_cents=13, wow_rate=0.32)` = 曲全体の音程をゆっくり揺らす(ぜんまいの弱った古いオルゴール・伸びたテープの「よれ」)。深さは最大のずれ(セント)で、10〜20 が「少し壊れかけ」の目安。イントロ付きの曲には付けられない(止まる)
 - `Song(gain_db=-3.0)` = 曲の最終音量。書き出しは最大音量をそろえるので、音の密度が高い戦闘曲ほど大きく聞こえる。その差をここで下げる(MagicDungeon は探索 0・戦闘 -2〜-3.5)。イントロとループの組には同じ値を書く
@@ -86,8 +90,8 @@ SONGS = [BGM_FIELD]
 
 | 項目 | 意味 |
 |---|---|
-| `wave` | `pulse`(ファミコン系。`duty` 0.125/0.25/0.5)/ `saw`(倍音が多い)/ `supersaw`(3本重ね。`detune_cents` で厚み)/ `triangle`(柔らかい)/ `sine` / `fm`(ベル・エレピ・マリンバ・ビブラフォン。`fm_ratio` `fm_index` `fm_index_decay`)/ `additive`(`harmonics` の倍音を足す。奇数倍だけでクラリネット、1・2・3・4・6・8倍でオルガン)/ `pluck`(弦をはじく。ピチカート・ギター・ウッドベース。`pluck_damping` で長さ、`pluck_brightness` で硬さ。音程は発音の瞬間で固定され、ビブラート・しゃくりは効かない)/ `piano`(打弦。上の倍音ほど早く消え、低い音ほど長く鳴る。`piano_decay` で長さ、`piano_brightness` で打鍵の強さ。減衰は音色が持つので `sustain=1.0` にする。音程は発音の瞬間で固定)/ `bowed`(弓で弾く弦。ヴァイオリン・チェロ。細い共鳴の山が並ぶ胴に通したノコギリ波。ビブラート・しゃくりが効く。`detune_cents` を 0 より大きくすると5人の合奏(ストリングス。人ごとに音程のずれ・弾き始め・弓の強さが違う)。`bow_body` は胴の大きさ(ヴァイオリン 1.0・ヴィオラ 1.3・チェロ 2.2))/ `mallet`(叩く・はじく板。`mallet` で種類: `musicbox`(オルゴール)`celesta` `glockenspiel` `marimba` `xylophone` `bell`(短3度の響きを持つ教会の鐘)。`mallet_decay` で長さ、`mallet_brightness` で硬さ。減衰は板が持つので `sustain=1.0`。音程は発音の瞬間で固定)/ `wind`(吹く楽器。`wind` で種類: `bassoon` `clarinet` `oboe` `ocarina` `flute`。`breath` で息の音の量の倍率。ビブラート・しゃくりが効く) |
-| `mallet` `wind` の自作 | 組み込みに無い板・笛は、定義ファイルで `MalletPreset(((周波数の比, 音量, 減衰の速さ), …), 叩く音の量, その長さ(秒), その明るさ)` / `WindPreset("pulse"・"saw"・"additive", formants=((Hz, Q, 音量), …), breath=…)` を作って渡す(本体を直さずに音色を足せる。例は magicdungeon の `TOY_PIANO_PRESET`) |
+| `wave` | `pulse`(ファミコン系。`duty` 0.125/0.25/0.5)/ `saw`(倍音が多い)/ `supersaw`(3本重ね。`detune_cents` で厚み)/ `triangle`(柔らかい)/ `sine` / `fm`(ベル・エレピ・マリンバ・ビブラフォン。`fm_ratio` `fm_index` `fm_index_decay`)/ `additive`(`harmonics` の倍音を足す。奇数倍だけでクラリネット、1・2・3・4・6・8倍でオルガン)/ `pluck`(弦をはじく。ピチカート・ギター・ウッドベース。`pluck_damping` で長さ、`pluck_brightness` で硬さ。音程は発音の瞬間で固定され、ビブラート・しゃくりは効かない)/ `piano`(打弦。上の倍音ほど早く消え、低い音ほど長く鳴る。`piano_decay` で長さ、`piano_brightness` で打鍵の強さ。減衰は音色が持つので `sustain=1.0` にする。音程は発音の瞬間で固定)/ `bowed`(弓で弾く弦。ヴァイオリン・チェロ。細い共鳴の山が並ぶ胴に通したノコギリ波。ビブラート・しゃくりが効く。`detune_cents` を 0 より大きくすると5人の合奏(ストリングス。人ごとに音程のずれ・弾き始め・弓の強さが違う)。`bow_body` は胴の大きさ(ヴァイオリン 1.0・ヴィオラ 1.3・チェロ 2.2))/ `mallet`(叩く・はじく板。`mallet` で種類: `musicbox`(オルゴール)`celesta` `glockenspiel` `marimba` `xylophone` `bell`(短3度の響きを持つ教会の鐘)`timpani`(音程のある太鼓)。`mallet_decay` で長さ、`mallet_brightness` で硬さ。減衰は板が持つので `sustain=1.0`。音程は発音の瞬間で固定)/ `wind`(吹く楽器。`wind` で種類: `bassoon` `clarinet` `oboe` `ocarina` `flute`。`breath` で息の音の量の倍率。ビブラート・しゃくりが効く)/ `brass`(金管。`brass` で種類: `trumpet` `trumpet_mute`(カップミュート)`trombone` `horn` `tuba`。`brass_brightness`(0〜1)は吹く強さで、大きいほど輝く。譜面の強弱でも自動で変わる。`detune_cents` を 0 より大きくすると3人のセクション。ビブラート・しゃくりが効く)/ `ebass`(エレキベース。`ebass_decay` で長さ、`ebass_brightness` で指の当たりの硬さ。減衰は弦が持つので `sustain=1.0`) |
+| `mallet` `wind` `brass` の自作 | 組み込みに無い金管は `BrassPreset(…)`(項目の意味は `sound/band.py`)。組み込みに無い板・笛は、定義ファイルで `MalletPreset(((周波数の比, 音量, 減衰の速さ), …), 叩く音の量, その長さ(秒), その明るさ)` / `WindPreset("pulse"・"saw"・"additive", formants=((Hz, Q, 音量), …), breath=…)` を作って渡す(本体を直さずに音色を足せる。例は magicdungeon の `TOY_PIANO_PRESET`) |
 | `filter_env` | 1音ごとのローパス `(開始Hz, 到達Hz, 秒)`。ブラスは `(350, 2400, 0.12)` のように開くと「パァー」、弱音器のブラスやはじいた音は `(2500, 700, 0.1)` のように閉じる |
 | `tremolo_rate` `tremolo_depth` | 音量の揺れ(ビブラフォン・エレピの「ゆらゆら」)。深さは 0〜1 |
 | `volume` | 1音の音量。BattleAI では リード 0.14 / アルペジオ 0.13 / ベース 0.32 / パッド 0.06 前後。Gohassha では 口笛 0.13 / ウクレレ 0.09 / ベース 0.40。星紡ぎの振り子では ヴァイオリン 0.11 / ペダルのピアノ 0.11 / 弦の合奏 0.06 / チェロ 0.18 / ピチカート 0.32 |
@@ -111,7 +115,12 @@ SONGS = [BGM_FIELD]
 
 ## 4. ドラムの音を自作する
 
-組み込みのドラムは `kick` `snare` `hat` `ohat`(オープンハイハット)`crash` `tom`。それ以外の音(手拍子・和太鼓・別のキックなど)は、**SE と同じ書式の `SeDef` で1打を書いて** `Bus(drum=...)` に渡す(SeDef の書き方は `se_recipes.md`)。
+組み込みのドラムは2組ある。
+
+- **電子音楽向け**: `kick` `snare` `hat` `ohat`(オープンハイハット)`crash` `tom`
+- **生のドラムセット**(バンド・吹奏楽向け。皮と金物の響きに、置いた部屋の短い響きが付く): `live_kick` `live_snare` `live_rim`(縁を叩く)`live_hat` `live_hat_open` `live_hat_pedal` `live_ride` `live_ride_bell` `live_crash` `live_tom_high` `live_tom_mid` `live_tom_low`。譜面の弱い打(`1`〜`5`)は音量だけでなく音色も暗くなるので、弱い打を混ぜると人が叩いているように聞こえる。`Bus(drum="live_snare", gain=…)` のように渡す(手本: `samples/airfun/airfun_music.py` の `drum_kit`)
+
+それ以外の音(手拍子・和太鼓・別のキックなど)は、**SE と同じ書式の `SeDef` で1打を書いて** `Bus(drum=...)` に渡す(SeDef の書き方は `se_recipes.md`)。
 
 ```python
 from sound_api import Bus, Drums, Layer, SeDef
@@ -150,7 +159,7 @@ build.py は次を `[SOUND-NG]` で止める(黙って変な曲にしない)。�
 - 組み込みに無いドラム名 / 未知のコード / 未知の波形名 / バスに instrument と drum の両方
 - sidechain を使っているのに、きっかけ(`sidechain_from`)のドラムのバスが無い
 - イントロに余韻がある / イントロとループの `gain_db` が違う / イントロ付きの曲に `wow_cents` / ファイル名の重複
-- 未知の残響(`space`)/ `hall` と `space` の両方 / 未知の板・吹く楽器の種類 / メロディの小節線の間が1小節の長さと合わない
+- 未知の残響(`space`)/ `hall` と `space` の両方 / 未知の板・吹く楽器・金管の種類 / メロディの小節線の間が1小節の長さと合わない / メロディの奏法の印に決められていない文字
 
 止められないもの(聞いて確かめてもらうしかないもの): 音程の外れ・音量バランス・パートのぶつかり。
 
@@ -181,7 +190,9 @@ build.py は次を `[SOUND-NG]` で止める(黙って変な曲にしない)。�
 | 左右に跳ねるディレイ(`delay_send`)/ サイドチェーン | 広がりはホールの残響(`Song(space="hall")`)と、舞台の並びに近い定位(`pan`)で出す |
 | 一様に減るリバーブ(既定の `space="plain"`) | `Song(space="hall")`(プリディレイ・初期反射・高い音ほど早く消える) |
 | 基本形のまま平行に動く和音(`Pad()`) | `Pad(…, voice_lead=True)`(各声部が近い音へ動く。合奏・合唱の書き方) |
-| `supersaw` のパッド / `fm` のベル・チェレスタ・エレピ / `pulse` `saw` の音程のある音 | 実在する楽器の音色(`piano` `bowed` `pluck` `mallet` `wind`)。無ければ作る |
+| `supersaw` のパッド / `fm` のベル・チェレスタ・エレピ / `pulse` `saw` の音程のある音 | 実在する楽器の音色(`piano` `bowed` `pluck` `mallet` `wind` `brass` `ebass`)。無ければ作る |
+| 組み込みのドラム(`kick` `snare` `hat` …) | `live_kick` などの生のドラムセット(4章) |
+| どの音も同じ長さの割合で鳴るメロディ | 奏法の印(`'` `~` `>`)で、切る音・つなぐ音・強い音を書き分ける |
 | 1オクターブ上の重ね(`octave_layer`)で太くする | 楽器を足す(ヴァイオリンをフルートで重ねる、など。オーケストラの重ね方) |
 
 ### 音色の引き出し
@@ -205,10 +216,14 @@ build.py は次を `[SOUND-NG]` で止める(黙って変な曲にしない)。�
 | はじく鍵盤(チェンバロ) | m:HARPSI | `pluck` を明るく短く(damping 0.994・brightness 0.85)。`Arp` で細かく刻む |
 | 重い・硬い打楽器 | m:TAIKO・FRAME・BONE・CHAIN・WOOD | SeDef の1打。骨と鎖は `crackle` を高いQの `resonators` に通す(骨 900〜2700Hz、鎖 3200〜6200Hz) |
 | 地下・洞窟の響き | m: の全曲 | `Song(space="dungeon")`、`reverb_decay` 1.0〜2.0。速い曲ほど短くして濁りを防ぐ |
+| ブラスのセクション | a:TRUMPET・TROMBONE・HORN・TUBA | `brass`+`detune_cents` 7 前後。和音は `+`、歯切れは `'` と `>`。旋律の1オクターブ下をトロンボーンで重ねると厚くなる。柔らかく吹くなら `brass_brightness` 0.4 前後と `attack` 0.035 |
+| ミュートのソロ | a:TRUMPET_MUTE | `brass="trumpet_mute"`+`slide_from` 0.6 のしゃくり。格納庫のラジオのような、気楽なジャズの色 |
+| バンドの土台 | a:BASS_GUITAR・`drum_kit`・`drive` | `ebass` と `live_*`。スネアに弱い打(`3`)を混ぜて前へ進める |
+| 弦の刻み | a:STRINGS_SHORT・PUSH | `bowed` を `decay` 0.11・`sustain` 0.22 で短く弾き、`Arp` の16分で刻む。疾走感が出る |
 
-`b:` = `samples/battleai`、`g:` = `samples/gohassha`、`h:` = `samples/hoshitsumugi`(星紡ぎの振り子)、`m:` = `samples/magicdungeon`。
+`a:` = `samples/airfun/airfun_music.py`、`b:` = `samples/battleai`、`g:` = `samples/gohassha`、`h:` = `samples/hoshitsumugi`(星紡ぎの振り子)、`m:` = `samples/magicdungeon`。
 
-この表に無い楽器の例(必要になったら作る。括弧内は**まだどの作品でも作っていない、出発点の見当**で、聞いてもらって外れたら本体に波形を足す): フルート・オーボエ・クラリネット・オカリナ(`wind` に種類はあるが、作品で使ったことはまだ無い)、ホルン・トランペット(`filter_env` で開く+しゃくり)、アコースティックギター・リュート(`pluck`+`Comp` のストローク)、合唱(`bowed` の合奏に母音の共鳴を掛ける)、和楽器(箏は `pluck`、尺八は `additive`+息のノイズ+大きな `slide_from`)。
+この表に無い楽器の例(必要になったら作る。括弧内は**まだどの作品でも作っていない、出発点の見当**で、聞いてもらって外れたら本体に波形を足す): フルート・オーボエ・クラリネット・オカリナ(`wind` に種類はあるが、作品で使ったことはまだ無い)、アコースティックギター・リュート(`pluck`+`Comp` のストローク)、合唱(`bowed` の合奏に母音の共鳴を掛ける)、和楽器(箏は `pluck`、尺八は `additive`+息のノイズ+大きな `slide_from`)。
 
 ### 組み立ての勘所(ジャンルを問わない)
 

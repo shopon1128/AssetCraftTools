@@ -9,11 +9,12 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import ClassVar
 
 import numpy as np
 
+import band
 import synth
 from sfx import SeDef, render_se, validate_se
 
@@ -35,6 +36,12 @@ FADE_IN_CURVE = 1.5  # Section.fade_in の音量カーブ(1より大きいほど
 
 # 奏法: 譜面上の長さに対して実際に音を鳴らす割合。1未満で音同士をわずかに離し、歯切れよくする
 MELODY_GATE = 0.92
+# メロディの音ごとの奏法の印(長さの後ろに付ける) → 鳴らす割合。印が無ければ MELODY_GATE
+ARTICULATION_GATES: dict[str, float] = {"'": 0.5, "~": 1.03}  # ' = 短く切る / ~ = 次の音へつなげる(わずかに重ねる)
+CHORD_MARK = "+"  # メロディで同時に鳴らす音をつなぐ印("D5+F#5:4")
+ACCENT_MARK = ">"
+ACCENT_VELOCITY = 1.25  # > の音の強さ
+BRASS_VELOCITY_TO_BRIGHTNESS = 1.6  # 金管の、強さに対する輝きの変わりやすさ(指数)
 BASS_GATE_LONG = 0.95  # 2ステップ以上伸ばす音
 BASS_GATE_SHORT = 0.7  # 16分1つの刻み(短く切ってノリを出す)
 ARP_GATE = 0.8
@@ -114,8 +121,11 @@ def shift_octave(score: str, octaves: int) -> str:
         if token == "|" or name == "r" or not sep:
             tokens.append(token)
             continue
-        pitch_len = len(name.rstrip("-0123456789"))
-        tokens.append(f"{name[:pitch_len]}{int(name[pitch_len:]) + octaves}:{length}")
+        shifted = []
+        for pitch in name.split(CHORD_MARK):
+            pitch_len = len(pitch.rstrip("-0123456789"))
+            shifted.append(f"{pitch[:pitch_len]}{int(pitch[pitch_len:]) + octaves}")
+        tokens.append(f"{CHORD_MARK.join(shifted)}:{length}")
     return " ".join(tokens)
 
 
@@ -212,6 +222,8 @@ class Melody(Part):
 
     長さの合計は区間のステップ数(小節数×16)とぴったり同じにする。
     "|" は小節線。書くと、小節線で区切った1つ1つが1小節の長さ(3拍子なら 12)ちょうどかを確かめる(どの小節でずれたかが分かる)。
+    長さの後ろに奏法の印を付けられる("D5:2'" = 短く切る / "D5:4~" = 次の音へつなげる / "D5:4>" = 強く。"D5:2'>" と重ねてよい)。
+    "D5+F#5+A5:4" のように + でつなぐと、同時に鳴らす(金管の和音の決め打ち)。
     """
 
     score: str
@@ -231,11 +243,16 @@ class Melody(Part):
             if token.count(":") != 1:
                 raise ValueError(f"[{ctx.label}] メロディは「音名:長さ」で書く: '{token}'")
             name, length = token.split(":")
-            length_i = int(length)
+            marks = length.lstrip("0123456789")
+            length_i = int(length[: len(length) - len(marks)])
+            bad = sorted(set(marks) - {ACCENT_MARK, *ARTICULATION_GATES})
+            if bad:
+                raise ValueError(f"[{ctx.label}] メロディの奏法の印に使えない文字 {''.join(bad)!r}: '{token}'")
             if name != "r":
-                events.append(
-                    _NoteEvent(ctx.time(step), synth.note_to_midi(name), length_i * ctx.step_sec * MELODY_GATE, ctx.velocity(step))
-                )
+                gate = next((ARTICULATION_GATES[m] for m in marks if m in ARTICULATION_GATES), MELODY_GATE)
+                velocity = ctx.velocity(step) * (ACCENT_VELOCITY if ACCENT_MARK in marks else 1.0)
+                for pitch in name.split(CHORD_MARK):
+                    events.append(_NoteEvent(ctx.time(step), synth.note_to_midi(pitch), length_i * ctx.step_sec * gate, velocity))
             step += length_i
         if step != ctx.total_steps:
             raise ValueError(f"[{ctx.label}] メロディの長さが {step}/{ctx.total_steps} ステップでずれている")
@@ -411,6 +428,19 @@ class Instrument:
     # wave="wind"(吹く楽器)の種類。組み込みの名前(synth.WIND_PRESETS)か、自分で作った WindPreset。breath は息の音の量の倍率
     wind: str | synth.WindPreset = "bassoon"
     breath: float = 1.0
+    # wave="brass"(金管)の種類。組み込みの名前(band.BRASS_PRESETS)か、自分で作った BrassPreset。
+    # detune_cents を 0 より大きくすると、3人で吹くセクションになる。強い音ほど brass_brightness が上がる(at_velocity)
+    brass: str | band.BrassPreset = "trumpet"
+    brass_brightness: float = 0.6  # 吹く強さ(0〜1)。大きいほど輝いて硬い
+    # wave="ebass"(エレキベース)の、55Hz の基音が 1/e になる秒と、指の当たりの硬さ(0〜1)
+    ebass_decay: float = 1.6
+    ebass_brightness: float = 0.5
+
+    def at_velocity(self, velocity: float) -> Instrument:
+        """この強さで鳴らすときの音色。金管は、音量だけでなく輝きも強さで変わる."""
+        if self.wave != "brass" or velocity == 1.0:
+            return self
+        return replace(self, brass_brightness=self.brass_brightness * velocity**BRASS_VELOCITY_TO_BRIGHTNESS)
 
 
 @dataclass(frozen=True)
@@ -511,7 +541,24 @@ _DRUM_GENERATORS: dict[str, Callable[[np.random.Generator], np.ndarray]] = {
     "crash": synth.drum_crash,
     "tom": synth.drum_tom,
 }
-DRUM_NAMES: tuple[str, ...] = tuple(_DRUM_GENERATORS)
+# 生のドラムセット。同じ波形をくり返すと機械の連打に聞こえるので、少しずつ違う打を LIVE_DRUM_TAKES 個作って順に使い、
+# 弱い打は暗くする(band.soften_hit)
+_LIVE_DRUM_GENERATORS: dict[str, Callable[[np.random.Generator], np.ndarray]] = {
+    "live_kick": band.live_kick,
+    "live_snare": band.live_snare,
+    "live_rim": band.live_rim,
+    "live_hat": band.live_hat,
+    "live_hat_open": band.live_hat_open,
+    "live_hat_pedal": band.live_hat_pedal,
+    "live_ride": band.live_ride,
+    "live_ride_bell": band.live_ride_bell,
+    "live_crash": band.live_crash,
+    "live_tom_high": band.live_tom_high,
+    "live_tom_mid": band.live_tom_mid,
+    "live_tom_low": band.live_tom_low,
+}
+LIVE_DRUM_TAKES = 4
+DRUM_NAMES: tuple[str, ...] = (*_DRUM_GENERATORS, *_LIVE_DRUM_GENERATORS)
 
 # 波形名 → 発振器。引数は (音色, 周波数の時系列, サンプル数, 初期位相, 乱数)。波形を増やすときはここに1行足す
 _OSCILLATORS: dict[str, Callable[[Instrument, np.ndarray, int, float, np.random.Generator], np.ndarray]] = {
@@ -531,6 +578,8 @@ _OSCILLATORS: dict[str, Callable[[Instrument, np.ndarray, int, float, np.random.
     "bowed": lambda inst, freq, n, phase0, rng: synth.osc_bowed(freq, n, rng, inst.detune_cents, inst.bow_body),
     "mallet": lambda inst, freq, n, phase0, rng: synth.osc_mallet(freq, n, rng, inst.mallet, inst.mallet_decay, inst.mallet_brightness),
     "wind": lambda inst, freq, n, phase0, rng: synth.osc_wind(freq, n, rng, inst.wind, inst.breath),
+    "brass": lambda inst, freq, n, phase0, rng: band.osc_brass(freq, n, rng, inst.brass, inst.brass_brightness, inst.detune_cents),
+    "ebass": lambda inst, freq, n, phase0, rng: band.osc_ebass(freq, n, rng, inst.ebass_decay, inst.ebass_brightness),
 }
 
 # 残響の長さを固定する部屋(部屋の名前 → 秒)。ここに無い部屋は、残響を途中で切らないよう
@@ -541,6 +590,7 @@ _FIXED_REVERB_LENGTH_SEC: dict[str, float] = {"plain": REVERB_LENGTH_SEC}
 _PRESET_CHECKS: dict[str, Callable[[Instrument], object]] = {
     "mallet": lambda inst: synth.mallet_preset(inst.mallet),
     "wind": lambda inst: synth.wind_preset(inst.wind),
+    "brass": lambda inst: band.brass_preset(inst.brass),
 }
 
 
@@ -587,7 +637,7 @@ def validate_song(song: Song) -> None:
                     raise ValueError(f"{where} の drum(SeDef)にエコーは付けられない(ドラムはモノラルで鳴らすため)")
                 if any(l.pan_start or l.pan_end for l in source.layers):
                     raise ValueError(f"{where} の drum(SeDef)に pan_start/pan_end は付けられない(ドラムはモノラルで鳴らすため)")
-            elif source not in _DRUM_GENERATORS:
+            elif source not in DRUM_NAMES:
                 raise ValueError(
                     f"{where} は組み込みに無いドラム '{source}'。Bus(drum=...) に組み込みの名前({', '.join(DRUM_NAMES)})か SeDef を渡す"
                 )
@@ -667,6 +717,7 @@ class _Renderer:
     # ---- ノート → 波形 ----
 
     def _render_note(self, inst: Instrument, ev: _NoteEvent, rng: np.random.Generator) -> np.ndarray:
+        inst = inst.at_velocity(ev.velocity)
         n_gate = max(int(ev.gate * synth.SAMPLE_RATE), 1)
         env = synth.adsr(n_gate, inst.attack, inst.decay, inst.sustain, inst.release)
         n = len(env)
@@ -692,13 +743,25 @@ class _Renderer:
         phase0 = rng.uniform()  # 毎回位相をずらし、和音や連打が機械的に揃いすぎないようにする
         return _OSCILLATORS[inst.wave](inst, freq, n, phase0, rng)
 
-    def _drum_hit(self, bus_name: str, bus: Bus) -> np.ndarray:
-        """ドラムの1打ぶんの波形."""
+    def _drum_hits(self, bus_name: str, bus: Bus, velocities: list[float]) -> list[np.ndarray]:
+        """ドラムの1打ごとの波形(強さを掛けた後)を、velocities と同じ並びで返す."""
         source = _drum_source(bus_name, bus)
         if isinstance(source, SeDef):
             # 最大音量 -1dBFS にそろえて返る。音量は Bus.gain で決める
-            return render_se(source, self._seed, f"drum:{self._song.name}/{bus_name}")
-        return _DRUM_GENERATORS[source](self._rng("drum", bus_name))
+            hit = render_se(source, self._seed, f"drum:{self._song.name}/{bus_name}")
+            return [hit * vel for vel in velocities]
+        if source in _DRUM_GENERATORS:
+            hit = _DRUM_GENERATORS[source](self._rng("drum", bus_name))
+            return [hit * vel for vel in velocities]
+        takes = [_LIVE_DRUM_GENERATORS[source](self._rng("drum", bus_name, str(i))) for i in range(LIVE_DRUM_TAKES)]
+        shaped: dict[tuple[int, float], np.ndarray] = {}
+        hits = []
+        for i, vel in enumerate(velocities):
+            key = (i % LIVE_DRUM_TAKES, vel)
+            if key not in shaped:
+                shaped[key] = band.soften_hit(takes[key[0]], vel) * vel
+            hits.append(shaped[key])
+        return hits
 
     def _place(self, buf: np.ndarray, wave: np.ndarray, start_sec: float) -> None:
         a = int(round(start_sec * synth.SAMPLE_RATE))
@@ -736,9 +799,9 @@ class _Renderer:
                 continue
             mono = np.zeros(self._buf_len)
             if bus.is_drum:
-                hit = self._drum_hit(part_name, bus)
-                for ev in part_events:
-                    self._place(mono, hit * ev.velocity, ev.start)
+                hits = self._drum_hits(part_name, bus, [ev.velocity for ev in part_events])
+                for ev, hit in zip(part_events, hits):
+                    self._place(mono, hit, ev.start)
             else:
                 phase_rng = self._rng("phase", part_name)
                 for ev in part_events:

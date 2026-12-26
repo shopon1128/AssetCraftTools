@@ -7,7 +7,8 @@
 
 **1モデル = 1 FBX**(<out>/<モデル名>.fbx)。1つ足しても他のモデルの FBX は書き換わらない。
 一覧(<out>/models.json)に、材質の初期値と各モデルの FBX・材質の並び・取り付け位置を書く(Unity 側で自動設定に使える)。
-プレビューは <preview>/<モデル名>_{front,side,top,quarter,scale}.png。
+プレビューは <preview>/<モデル名>_{front,side,top,quarter,back,scale}.png。
+定義に ASSEMBLIES があれば、パーツを組んだ姿も <preview>/<組んだ姿の名前>_*.png に描く(FBX にはしない)。
 
 成否は [MODEL-OK] / [MODEL-NG] の行と終了コードで判断する(run.sh が --python-exit-code 1 を付けている)。
 印はスクリプトの最後に出すが、そのあとに Blender 自身が "Blender quit" と出すので、出力の最後の行にはならない。
@@ -39,7 +40,8 @@ from blender.objects import create_object  # noqa: E402
 from blender.preview import render_model  # noqa: E402
 from blender.scene import purge_scene  # noqa: E402
 from mesh.data import MeshData  # noqa: E402
-from model.defs import ModelDefs, build_and_check_all  # noqa: E402
+from model.assembly import assemble  # noqa: E402
+from model.defs import ModelDefs, build_and_check_all, build_model  # noqa: E402
 from model.paths import DEFAULT_DEFS, DEFAULT_FBX_DIR, DEFAULT_PREVIEW_DIR, load_defs  # noqa: E402
 
 MANIFEST_NAME = "models.json"
@@ -105,6 +107,21 @@ def write_manifest(defs: ModelDefs, out_dir: Path, entries: list[dict]) -> Path:
     return path
 
 
+def render_assemblies(defs: ModelDefs, built: dict[str, MeshData], preview_dir: str) -> list[str]:
+    """パーツを組んだ姿を描く。今回書き出したモデルを使うものだけを描き直す。描いた名前を返す."""
+    rendered = []
+    for name, assembly in defs.assemblies.items():
+        used = {assembly.base, *assembly.parts.values()}
+        if not used & set(built):
+            continue
+        # --only で一部だけ書き出したときは、残りのパーツをここで組み立てる
+        meshes = {model: built[model] if model in built else build_model(defs, model) for model in used}
+        create_scene(defs, assemble(name, assembly, meshes))
+        render_model(preview_dir, name, defs.reference_height)
+        rendered.append(name)
+    return rendered
+
+
 def main() -> tuple[bool, str]:
     parser = argparse.ArgumentParser(description="model_defs.py のモデルを FBX とプレビューに書き出す")
     parser.add_argument("--defs", type=Path, default=DEFAULT_DEFS, help="定義ファイル")
@@ -131,6 +148,8 @@ def main() -> tuple[bool, str]:
             create_scene(defs, data)  # 読み戻しの検証がシーンを置き換えているので作り直す
             for path in render_model(preview_dir, name, defs.reference_height):
                 print(f"  [プレビュー] {path}")
+        for name in render_assemblies(defs, built, preview_dir):
+            print(f"  [プレビュー] 組んだ姿 {name}")
 
     return True, f"{len(built)} models -> {out_dir}"
 

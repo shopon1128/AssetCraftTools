@@ -86,6 +86,12 @@ class Layer:
     drive: float = field(default=0.0, repr=False)
     pan_start: float = field(default=0.0, repr=False)
     pan_end: float = field(default=0.0, repr=False)
+    # 減衰を始めるまで、この秒数だけ音量を保つ。爆発の「ドゥーン」のように、押し続けてから引く音
+    hold: float = field(default=0.0, repr=False)
+    # 音量をばらばらに揺らす速さ(Hz)と深さ(0〜1)。爆発の「ゴロゴロ」・ジェットの噴流のうねりなど、規則正しく揺れると機械に聞こえる音に使う
+    # (gate_* は規則正しい断続)
+    wobble_rate: float = field(default=0.0, repr=False)
+    wobble_depth: float = field(default=0.0, repr=False)
 
 
 @dataclass(frozen=True)
@@ -100,8 +106,12 @@ class SeDef:
     echo_delay: float = 0.15  # エコーの間隔(秒)
     echo_feedback: float = 0.5  # 1回跳ね返るごとの音量倍率
     echo_darken_hz: float = 4500.0  # 跳ね返るたびにこの周波数のローパスを重ね、遠ざかるように暗くする
-    # reverb_send の残響の種類(synth.REVERB_SPACES のキー)。plain = 一様に減る簡易リバーブ / hall / dungeon = 石の地下室
+    # reverb_send の残響の種類(synth.REVERB_SPACES のキー)。plain = 一様に減る簡易リバーブ / hall / dungeon = 石の地下室 /
+    # outdoor = 屋外(まばらに転がって返るこだま。爆発・砲声)
     space: str = "plain"
+    # True なら、頭と尻が継ぎ目なくつながる音にする(エンジン・風など、鳴らし続ける音)。減衰せず、同じ大きさで鳴り続ける。
+    # レイヤーの dur が1周の長さで、全レイヤーでそろえる。音程は1周に整数回入る高さへ丸める
+    loop: bool = False
     notes: str = field(default="", compare=False)  # 用途のメモ
 
 
@@ -143,11 +153,18 @@ _PRESET_CHECKS: dict[str, Callable[[Layer], object]] = {
 # 残響の種類 → (長さ秒, 減衰秒)。作る関数は曲と同じ synth.REVERB_SPACES。SE は短いので曲より短い残響にする
 SE_DUNGEON_REVERB_SEC = (1.8, 1.5)
 SE_HALL_REVERB_SEC = (2.0, 1.6)
+SE_OUTDOOR_REVERB_SEC = (3.2, 2.8)
 _SE_SPACE_TIMES: dict[str, tuple[float, float]] = {
     "plain": (SE_REVERB_LENGTH_SEC, SE_REVERB_LENGTH_SEC * SE_REVERB_DECAY_RATIO),
     "hall": SE_HALL_REVERB_SEC,
     "dungeon": SE_DUNGEON_REVERB_SEC,
+    "outdoor": SE_OUTDOOR_REVERB_SEC,
 }
+
+# 鳴らし続ける音(SeDef.loop)に使える波形。発音の瞬間に減衰が決まる波形(pluck・mallet など)は、つなげても継ぎ目が出る
+_LOOP_WAVES = ("noise", "crackle", "pulse", "saw", "triangle", "sine", "additive")
+# 時間で変わっていく項目。1周の頭と尻で値が違うので、鳴らし続ける音には使えない
+_NOT_IN_LOOP = ("start", "f1", "steps", "glide", "lowpass_sweep", "bandpass_sweep", "vibrato_decay", "release", "hold")
 
 
 def validate_se(se: SeDef, key: str) -> None:
@@ -174,6 +191,84 @@ def validate_se(se: SeDef, key: str) -> None:
                 _PRESET_CHECKS[layer.wave](layer)
             except ValueError as e:
                 raise ValueError(f"{where}: {e}") from e
+        if se.loop:
+            if layer.wave not in _LOOP_WAVES:
+                raise ValueError(f"{where}: 鳴らし続ける音(loop)には使えない波形(使えるのは {', '.join(_LOOP_WAVES)})")
+            changing = [name for name in _NOT_IN_LOOP if getattr(layer, name)]
+            if changing or layer.pan_start != layer.pan_end:
+                raise ValueError(f"{where}: 鳴らし続ける音(loop)では、時間で変わる項目を使えない({', '.join(changing) or 'pan_start と pan_end'})")
+            if layer.dur != se.layers[0].dur:
+                raise ValueError(f"{where}: 鳴らし続ける音(loop)では、全レイヤーの dur をそろえる")
+    if se.loop and (se.reverb_send or se.echo_repeats):
+        raise ValueError(f"[{key}] 鳴らし続ける音(loop)には、残響・エコーを付けられない(余韻が継ぎ目で切れる)")
+
+
+def loop_samples(se: SeDef) -> int | None:
+    """鳴らし続ける音なら、1周の長さ(サンプル数)。それ以外は None."""
+    return int(round(se.layers[0].dur * synth.SAMPLE_RATE)) if se.loop else None
+
+
+LOOP_WARMUP_LAPS = 2  # フィルタの鳴り始めの揺れが消えるまで、先に回しておく周回数
+
+
+def _in_loop(x: np.ndarray, process: Callable[[np.ndarray], np.ndarray]) -> np.ndarray:
+    """1周ぶんの波形を何周もつなげて process に通し、最後の1周を取り出す.
+
+    フィルタは前の音の影響を引きずるので、1周だけに掛けると頭と尻がつながらない。何周も回した後なら、どの周も同じ形になる。
+    """
+    return process(np.tile(x, LOOP_WARMUP_LAPS + 1))[len(x) * LOOP_WARMUP_LAPS :]
+
+
+def _render_loop_layer(layer: Layer, rng: np.random.Generator, n: int) -> np.ndarray:
+    lap_hz = synth.SAMPLE_RATE / n  # 1周に1回の速さ。これの整数倍なら、頭と尻で位相がそろう
+
+    def snap(hz: float) -> float:
+        return max(round(hz / lap_hz), 1) * lap_hz
+
+    t = np.arange(n) / synth.SAMPLE_RATE
+    freq = np.full(n, snap(layer.f0))
+    if layer.vibrato_depth:
+        freq = freq * 2 ** (layer.vibrato_depth * np.sin(2 * np.pi * snap(layer.vibrato_rate) * t) / 12)
+        # 揺らすと1周の合計が整数回からわずかにずれるので、合わせ直す
+        freq *= round(np.sum(freq) / synth.SAMPLE_RATE) / (np.sum(freq) / synth.SAMPLE_RATE)
+    x = _OSCILLATORS[layer.wave](layer, freq, n, rng)
+    x = synth.bitcrush(x, layer.crush)
+
+    def filters(laps: np.ndarray) -> np.ndarray:
+        if layer.resonators:
+            laps = synth.resonate(laps, layer.resonators)
+        if layer.lowpass_hz:
+            laps = synth.lowpass(laps, layer.lowpass_hz)
+        if layer.highpass_hz:
+            laps = synth.highpass(laps, layer.highpass_hz)
+        return laps
+
+    x = _in_loop(x, filters)
+    if layer.gate_depth:
+        x = x * np.where(np.sin(2 * np.pi * snap(layer.gate_rate) * t) >= 0.0, 1.0, 1.0 - layer.gate_depth)
+    if layer.wobble_depth:
+        x = x * _wobble(_in_loop(rng.standard_normal(n), lambda laps: synth.lowpass(laps, layer.wobble_rate)), layer.wobble_depth)
+    return synth.saturate(x * layer.gain, layer.drive)
+
+
+def _wobble(slow_noise: np.ndarray, depth: float) -> np.ndarray:
+    """ゆっくりしたノイズを、音量の揺れ(1 を中心に、深さぶんだけ上下)に直す."""
+    return np.clip(1.0 + depth * slow_noise / max(float(np.std(slow_noise)), 1e-9), 0.0, None)
+
+
+def _render_loop(se: SeDef, seed: int, key: str) -> np.ndarray:
+    n = loop_samples(se)
+    stereo = any(l.pan_start for l in se.layers)
+    buf = np.zeros((n, 2) if stereo else n)
+    for i, layer in enumerate(se.layers):
+        wave = _render_loop_layer(layer, synth.derive_rng(seed, key, "loop", str(i), layer.wave), n)
+        buf += synth.pan(wave, layer.pan_start) if stereo else wave
+    if se.drive:
+        buf = np.tanh(se.drive * buf)
+    peak = float(np.max(np.abs(buf)))
+    if peak <= 0.0:
+        raise ValueError("無音になった(全レイヤーの gain が 0)")
+    return buf / peak * synth.db_to_gain(se.gain_db + synth.PEAK_DB)
 
 
 def _glide_curve(points: tuple[tuple[float, float], ...], t: np.ndarray) -> np.ndarray:
@@ -227,6 +322,13 @@ def _render_layer(layer: Layer, rng: np.random.Generator) -> np.ndarray:
     if layer.highpass_hz:
         x = synth.highpass(x, layer.highpass_hz)
     env = synth.exp_decay(n, layer.tau, layer.attack)
+    if layer.hold:
+        held = min(int(layer.hold * synth.SAMPLE_RATE), n)
+        env = np.concatenate([np.ones(held), np.exp(-t[: n - held] / max(layer.tau, 1e-4))])
+        rise = min(max(int(layer.attack * synth.SAMPLE_RATE), 1), n)
+        env[:rise] *= np.linspace(0.0, 1.0, rise)
+    if layer.wobble_depth:
+        env = env * _wobble(synth.lowpass(rng.standard_normal(n), layer.wobble_rate), layer.wobble_depth)
     if layer.gate_depth:
         env = env * np.where(np.sin(2 * np.pi * layer.gate_rate * t) >= 0.0, 1.0, 1.0 - layer.gate_depth)
     if layer.release:
@@ -242,6 +344,8 @@ def render_se(se: SeDef, seed: int, key: str) -> np.ndarray:
     key は乱数を分ける名前(SE 名、ドラムなら曲名とバス名)。別の SE 同士で同じノイズが重ならないようにする。
     """
     validate_se(se, key)
+    if se.loop:
+        return _render_loop(se, seed, key)
     ir_length, ir_decay = _SE_SPACE_TIMES[se.space]
     # 置く位置と長さを別々に切り捨てるので、合計も同じ計算で求める。int((start + dur) * rate) だと、
     # 浮動小数の誤差(0.06 * 44100 = 2645.999…)で1サンプル足りず、置くときに長さが合わなくなる

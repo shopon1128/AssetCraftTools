@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import bpy
 
-from mesh.data import SMOOTH_ANGLE, MeshData
+from mesh.data import MeshData
 
 # 自動で付ける UV の縮尺。1m = UV の 1。後から石目や木目のテクスチャを繰り返し貼れるようにするため
 UV_METERS_PER_UNIT: float = 1.0
@@ -46,12 +46,12 @@ def assign_materials(obj: bpy.types.Object, data: MeshData, materials: dict[str,
         polygon.material_index = slot[material_name]
 
 
-def assign_smoothing(obj: bpy.types.Object, data: MeshData, angle: float = SMOOTH_ANGLE) -> None:
-    """面ごとの滑らかさを入れ、angle(ラジアン)より急な角は立てる."""
+def assign_smoothing(obj: bpy.types.Object, data: MeshData) -> None:
+    """面ごとの滑らかさを入れ、data.smooth_angle より急な角は立てる."""
     for polygon, smooth in zip(obj.data.polygons, data.smooth):
         polygon.use_smooth = smooth
     obj.data.use_auto_smooth = True  # Blender 4.1 で廃止(blender/__init__.py で 4.1 以降は止めている)
-    obj.data.auto_smooth_angle = angle
+    obj.data.auto_smooth_angle = data.smooth_angle
 
 
 def assign_uvs(obj: bpy.types.Object, data: MeshData) -> None:
@@ -85,15 +85,16 @@ def add_points(obj: bpy.types.Object, data: MeshData) -> None:
 
 
 def create_object(data: MeshData, materials: dict[str, bpy.types.Material], material_order: list[str],
-                  parent: bpy.types.Object | None = None, smooth_angle: float = SMOOTH_ANGLE) -> bpy.types.Object:
+                  parent: bpy.types.Object | None = None) -> bpy.types.Object:
     """変形しない物のオブジェクトを、子と取り付け位置も含めて作る。根のオブジェクトを返す."""
     obj = new_mesh_object(data, parent)
+    obj.hide_render = data.collision
     assign_materials(obj, data, materials, material_order)
-    assign_smoothing(obj, data, smooth_angle)
+    assign_smoothing(obj, data)
     assign_uvs(obj, data)
     add_points(obj, data)
     for child in data.children:
-        create_object(child, materials, material_order, obj, smooth_angle)
+        create_object(child, materials, material_order, obj)
     return obj
 
 

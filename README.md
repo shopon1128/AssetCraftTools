@@ -4,7 +4,7 @@
 AI に作らせると崩れやすい**人型の3Dモデル**と**見下ろし8方向のドット絵**を中心に、UI 画像・効果音・BGM まで作れます。
 できた素材はブラウザで動かして確かめ、赤ペンで直しを頼めます。
 
-過去に作った11本のゲームで使った素材作りの技術と失敗の記録を、次の作品でも使える形にまとめました。Unity プロジェクトにコピーして使います。
+過去に作った12本のゲームで使った素材作りの技術と失敗の記録を、次の作品でも使える形にまとめました。Unity プロジェクトにコピーして使います。
 
 ![8方向のドット絵。6体が歩く・待機する動き](images/sprites_8dir.gif)
 
@@ -51,7 +51,7 @@ AI に作らせると崩れやすい**人型の3Dモデル**と**見下ろし8�
 | `craft-review` | 作った素材を確かめ、赤ペンとコメントで直しを頼む画面 | — |
 | `craft-ui` | UI の枠・カード・ロゴ | PNG・JSON |
 | `craft-sound` | 効果音・BGM・ジングル | WAV |
-| `craft-model` | 武器・道具・家具などの小道具 | FBX |
+| `craft-model` | 武器・道具・家具などの小道具、乗り物、島や岩などの景色 | FBX |
 
 ## 工夫したところ
 
@@ -102,4 +102,4 @@ images/                この README の画像(手本から書き出したもの
 
 [MIT License](LICENSE) です。
 
-同梱しているフォントの Cinzel と M PLUS 1 は対象外で、SIL Open Font License 1.1 に従います。ライセンスの全文は [samples/pandorajack_ui/fonts/](Claude_CraftTools/Tools/CraftTools/samples/pandorajack_ui/fonts/) にあります。
+同梱しているフォントの Cinzel・M PLUS 1・源柔ゴシックX は対象外で、SIL Open Font License 1.1 に従います。ライセンスの全文は、Cinzel と M PLUS 1 が [samples/pandorajack_ui/fonts/](Claude_CraftTools/Tools/CraftTools/samples/pandorajack_ui/fonts/)、源柔ゴシックX が [samples/airfun_ui/fonts/](Claude_CraftTools/Tools/CraftTools/samples/airfun_ui/fonts/) にあります。

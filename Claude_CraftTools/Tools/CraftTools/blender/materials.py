@@ -47,6 +47,9 @@ def create_material(name: str, spec: Material) -> bpy.types.Material:
     bsdf.inputs["Base Color"].default_value = (*linear, 1.0)
     bsdf.inputs["Metallic"].default_value = spec.metallic
     bsdf.inputs["Roughness"].default_value = 1.0 - spec.smoothness
+    if spec.emission > 0.0:
+        bsdf.inputs["Emission"].default_value = (*linear, 1.0)
+        bsdf.inputs["Emission Strength"].default_value = spec.emission
     material.diffuse_color = (*linear, 1.0)  # Workbench のプレビューはこちらを見る
     return material
 

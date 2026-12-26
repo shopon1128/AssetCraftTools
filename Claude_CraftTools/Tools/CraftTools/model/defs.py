@@ -11,6 +11,7 @@
 ## 定義ファイル(model_defs.py)に置く名前
     ARCHETYPES: dict[str, Archetype]        型
     MODELS: dict[str, ModelDef]             モデル。キーがそのまま FBX のファイル名・オブジェクト名になる
+    ASSEMBLIES: dict[str, AssemblyDef]      (無くてもよい)パーツを組んだ姿。プレビューだけに使う
 材質の表と大きさの基準(キャラクターの身長)は、同じフォルダの **project_defs.py** にだけ書く。
 ツールが project_defs.py を自分で読む(common.project)。model_defs.py に別の表があれば止める。
 """
@@ -27,6 +28,7 @@ from common.material import Material
 from common.project import ProjectDefs, reject_local_tables
 from mesh.checks import CheckError, ModelRule, PointRule, check_materials, check_names, check_shape
 from mesh.data import MeshData
+from model.assembly import AssemblyDef
 
 # モデル名に使える文字。ファイル名・Unity のオブジェクト名になるので ASCII に限る
 # (日本語のファイル名は外部ツールとの境界で化けやすい。LESSONS「境界では文字コードを両側で明示する」)
@@ -50,11 +52,16 @@ class Archetype:
 
 @dataclass(frozen=True)
 class ModelDef:
-    """モデル。params は型の defaults からの差分だけを書く."""
+    """モデル。params は型の defaults からの差分だけを書く.
+
+    points は、このモデルにだけある取り付け位置の名前(補助エンジンの付いた機体の、補助の噴射口など)。
+    型の points に足すと、その部品の無いモデルが「約束の位置が無い」で止まるため、モデルの側に書く。
+    """
 
     archetype: str
     label: str = ""
     params: dict[str, Any] = field(default_factory=dict)
+    points: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -65,6 +72,7 @@ class ModelDefs:
     archetypes: dict[str, Archetype]
     models: dict[str, ModelDef]
     reference_height: float | None = None  # プレビューで横に立てる棒の高さ(キャラクターの身長)
+    assemblies: dict[str, AssemblyDef] = field(default_factory=dict)
 
     @staticmethod
     def from_module(module: ModuleType, project: ProjectDefs) -> ModelDefs:
@@ -75,6 +83,7 @@ class ModelDefs:
             archetypes=getattr(module, "ARCHETYPES", {}),
             models=getattr(module, "MODELS", {}),
             reference_height=project.reference_height,
+            assemblies=getattr(module, "ASSEMBLIES", {}),
         )
 
     @property
@@ -87,6 +96,11 @@ class ModelDefs:
         params = dict(self.archetypes[model.archetype].defaults)
         params.update(model.params)
         return params
+
+    def points(self, name: str) -> dict[str, PointRule | None]:
+        """型の取り付け位置に、モデルにだけある位置を足して返す."""
+        model = self.models[name]
+        return {**self.archetypes[model.archetype].points, **dict.fromkeys(model.points)}
 
 
 def validate_defs(defs: ModelDefs) -> None:
@@ -114,6 +128,17 @@ def validate_defs(defs: ModelDefs) -> None:
         for key, value in defs.merged(name).items():
             if key.endswith("_material") and value not in defs.materials:
                 problems.append(f"{name}: {key} の材質 '{value}' が MATERIALS に無い")
+    for name, assembly in defs.assemblies.items():
+        if not MODEL_NAME_PATTERN.match(name) or name in defs.models:
+            problems.append(f"{name}: 組んだ姿の名前は英字で始まる英数字と _ だけで、モデルの名前と重ねない(画像のファイル名になる)")
+        missing = sorted({assembly.base, *assembly.parts.values()} - set(defs.models))
+        if missing:
+            problems.append(f"{name}: MODELS に無いモデルを使っている {missing}")
+            continue
+        has_archetype = defs.models[assembly.base].archetype in defs.archetypes
+        unknown = sorted(set(assembly.parts) - set(defs.points(assembly.base))) if has_archetype else []
+        if unknown:
+            problems.append(f"{name}: 土台 {assembly.base} に無い取り付け位置 {unknown}")
     if problems:
         raise ValueError("モデルの定義に誤りがある:\n  " + "\n  ".join(problems))
 
@@ -125,7 +150,7 @@ def build_model(defs: ModelDefs, name: str) -> MeshData:
     archetype = defs.archetypes[defs.models[name].archetype]
     mesh = MeshData(name)
     archetype.build(mesh, defs.merged(name))
-    expected = set(archetype.points)
+    expected = set(defs.points(name))
     if set(mesh.points) != expected:
         raise CheckError(f"{name}: 取り付け位置が型の約束と違う(約束 {sorted(expected)} / 実際 {sorted(mesh.points)})")
     return mesh
@@ -138,7 +163,7 @@ def check_model(defs: ModelDefs, name: str, mesh: MeshData) -> list[str]:
     lines.append(check_names(mesh))
     lines.append(check_materials(mesh, defs.material_order))
     lines += [rule.check(mesh) for rule in archetype.rules]
-    for point_name, rule in archetype.points.items():
+    for point_name, rule in defs.points(name).items():
         position = mesh.points[point_name]
         lines.append(
             rule.check(mesh, point_name, position)

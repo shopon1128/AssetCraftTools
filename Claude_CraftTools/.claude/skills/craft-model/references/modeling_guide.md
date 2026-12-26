@@ -1,14 +1,14 @@
 # モデルの書き方
 
 **このファイルが書き方の正。** 実装は `Tools/CraftTools/mesh/`(形・検証)と `Tools/CraftTools/model/`(定義・書き出し)。
-手本は `Tools/CraftTools/samples/soldusk/model_defs.py`(拳銃・小銃・剣)と `samples/pandorajack/model_defs.py`(箱+蓋・テーブル・椅子・部屋)。
+手本は `Tools/CraftTools/samples/soldusk/model_defs.py`(拳銃・小銃・剣)、`samples/pandorajack/model_defs.py`(箱+蓋・テーブル・椅子・部屋)、`samples/airfun/`(飛行機・島・遺跡・雲。丸い形と景色)。
 
 ## 目次
 1. 定義ファイルの骨組み
 2. 座標と原点の約束
 3. 部品の作り方(MeshData)
-4. ロフト(断面を並べた筒)
-5. 取り付け位置と規則
+4. ロフト(断面を並べた筒)・溶け合う丸い形
+5. 取り付け位置と規則・組んだ姿
 6. 大きさとデフォルメ
 7. 見た目の勘所
 
@@ -88,7 +88,8 @@ MODELS = {
 | `mesh.children.append(MeshData("Lid", location=...))` | 子のメッシュ(Unity で別に動かす部品。蓋・扉・車輪) |
 
 - 子の `location` は親からの位置。**子の原点は回転の中心に置く**(蓋なら蝶番。Unity で X 軸まわりに回すだけで開く)
-- 面の滑らかさ: `prism`・`add_loft` は側面を滑らかにし、40度より急な角は自動で立つ(`mesh/data.py` の `SMOOTH_ANGLE`)
+- 面の滑らかさ: `prism`・`add_loft` は側面を滑らかにし、40度より急な角は自動で立つ(`mesh/data.py` の `SMOOTH_ANGLE`)。モデルごとに変えるときは `mesh.smooth_angle`(ラジアン)。`math.pi` で角を立てない(シェーダーで面を押し出す雲など、角が割れると困る物)
+- **当たり判定の子**: `MeshData("Col1", collision=True)` に粗い凸の形を入れて `mesh.children` に足す(名前は `Col1`, `Col2`, … と続ける。違う名前は検査で止まる)。プレビューには描かれない。Unity 側は `Tools/CraftTools/unity/Editor/GeneratedModelImporter.cs` が、名前で見分けて Renderer を外し、convex の MeshCollider を付ける。くぐり抜けられる形は、1つの凸にすると穴がふさがるので、部品ごとに分ける(手本: `samples/airfun/airfun_ruins.py`。足す関数は `airfun_land.py` の `add_collision`)
 - UV: 何も指定しなければ、面の向きに近い軸の平面へ 1m = 1 で自動投影する(後からテクスチャを繰り返し貼れる)。
   貼り方を決めたい面は `mesh.add_part(..., uvs=[((u,v), (u,v), ...), ...])` で面ごと・角ごとに渡す(渡した面だけがその値になる)
 
@@ -106,12 +107,33 @@ Section(center, size)        # size は世界軸での全幅 (X, Y, Z)。軸方�
 | `profile_rect(chamfer_ratio(0.008, 幅, 高さ))` | 角を落とした四角(面取りはメートルで指定し割合に直す。細い部品ほど面取りが目立つのを防ぐ) |
 | `profile_round(12)` | 円(12角形なら隣の面と30度で滑らかに見える。柄など握る所は8角形でもよい) |
 | `profile_blade(flat=0.55)` | 刃(両端が刃先) |
+| `profile_plate(厚み ÷ 幅)` | 縁の丸い板(両端が半円)。楕円は縁が尖って見えるので、厚くて丸い板にはこちら |
 
 - **断面は軸の正の向きの順に並べる**(逆だと裏返る。build_loft が止める)
 - 断面をずらすと傾いた柱(握り)、少しずつずらすと曲がった柱(弾倉)
 - `apex_end=(x, y, z)` で端を1点に窄める(切っ先・円錐)
 - まっすぐな物は `straight_box(name, axis, start, end, size, material, chamfer)` / `straight_cylinder(name, axis, start, end, radius, material)`
+- 楕円体(風防・ふくらみ)は `ellipsoid(name, axis, center, size, material, segments, steps)`。両端の極は axis の向きに来る
+- **丸い翼・ひれ**は `Blade(axis, sign, root, span, root_chord, tip_chord, root_thick, tip_thick, sweep, rise)` に寸法を入れ、`for loft in blade_lofts("wing", blade, [(0.78, "White"), (1.0, "Yellow")]): mesh.add_loft(loft)` で足す(数字は色が終わる位置の割合)。前後(弦)はいつも Y、axis は `x`(主翼)か `z`(垂直尾翼)。翼に付ける物の位置は `blade.center(距離)`・`chord(距離)`・`thickness(距離)` で取る。巻く帯は `blade_band`(手本: `samples/airfun/model_defs.py` の `_add_wing`)
+- 中が空いた輪(噴射口・取り入れ口の縁)は `mesh.add_part(名前, *torus(中心, 半径, 輪の太さ, 軸方向の太さ, "y", 分割, 断面の分割), 材質, closed=True, smooth=True)`。奥に暗い面か光る面を置くと穴に見える
+- **丸い面に沿う板**(装甲・当て板)は `mesh.add_part(名前, *surface_plate(曲面, 中心の (u, v), rounded_outline(幅, 長さ, 角の半径), 1m あたりの (u, v), 厚み, 沈める深さ), 材質, closed=True, smooth=True)`。曲面は「(u, v) → (表面の点, 外向きの法線)」を返す関数で渡す(手本: `samples/airfun/model_defs.py` の `_add_plate`。胴を角度と前後の位置で表している)。箱や `profile_plate` の板は一方向にしか曲がらず、丸い胴では端が浮く
+- **角を落とした石のブロック**は `brick((幅, 奥行き, 高さ), 角を落とす幅)`。`placed(立体, 位置, yaw, tilt, size)` で向きと大きさを変えて並べ、`mapped(立体, 動かす関数)` で輪やアーチに沿わせて曲げる(曲げるときは `segments` を増やす)。どれも `mesh.add_part(名前, *brick(…), 材質, closed=True)` で足す(手本: `samples/airfun/airfun_ruins.py`)
 - 部品どうしは少し重ねる(SOLDUSK は 4mm)。突き合わせただけだと境目に隙間が見えることがある
+
+### 溶け合う丸い形(島・岩・木の葉・雲)
+
+楕円体を重ねて置くと、境目に線が出て「玉の寄せ集め」に見える。1つの塊に見せたい物は、形を式で書いて溶かし、最後に面を張る(`mesh/sdf.py`)。
+
+```python
+body = melt([ball((0, 0, 0), 4.0), egg((5, 0, 1), (3, 3, 2)), pill((0, 0, 0), (0, 0, -8), 2.0, 0.5)], 1.5)  # 1.5m の幅で溶かす
+body = carve(body, [ball((2, -4, 0), 1.5)], 0.3)      # 削る(0.3m は縁の丸み)
+body = bumpy(body, 0.3, 4.0, seed=1)                  # 高低差 0.3m・大きさ 4m のでこぼこ
+mesh.add_part("body", *skin(body, (-6, -6, -10), (10, 6, 6), cell=0.8), "Rock", closed=True, smooth=True)
+```
+
+- 形は `ball`・`egg`(楕円体)・`pill`(先細りにもできる丸い棒)・`drum`(縁の丸い円柱)。曲げる・ひねるは `warped`
+- `skin` の2つの点は、形をすっぽり囲む箱の角。はみ出すと止まる。`cell` は面の大きさで、半分にすると面の数は約4倍
+- 手本: `samples/airfun/airfun_land.py`(島の草・崖・木)、`airfun_scenery.py`(雲)
 
 ## 5. 取り付け位置と規則
 
@@ -120,12 +142,16 @@ Section(center, size)        # size は世界軸での全幅 (X, Y, Z)。軸方�
 | 規則 | 種類 | 見ること |
 |---|---|---|
 | `AtFront("-y")` | 取り付け位置 | モデルの -Y の端にあるか(銃口) |
-| `InsidePart("handguard")` | 取り付け位置 | その部品の外接箱の中にあるか(左手) |
+| `InsidePart("handguard")` | 取り付け位置 | その部品の外接箱の中にあるか(左手)。`axes="xz"` で調べる軸を絞れる(2つの輪で抱える物の中心のように、部品の間が正しい向きを外す) |
 | `OriginInside("grip")` | モデル | 原点がその部品の中にあるか(握り。外れると手から浮く) |
 | `SizeRange("y", 0.5, 0.8)` | モデル | その軸の全長が範囲内か(実寸の数字を入れてしまったときに止める) |
 | `MaxFaces(600)` | モデル | 面数の上限(子を含む)。たくさん並ぶ物ほど小さくする |
 
 規則が要らない取り付け位置は `points={"SpawnPoint": None}`。形そのもの(穴・面の向き・面積0・材質)は全モデル共通で必ず検査される。
+
+**組んだ姿**は `ASSEMBLIES = {"Set_Standard": AssemblyDef("Plane_Body01", parts={"Engine": "Plane_EngineStandard"})}`(取り付け位置の名前 → モデル)。Unity と同じく、取り付け位置にパーツの原点を重ねて描く。
+
+**1つのモデルにだけある取り付け位置**(補助エンジンの付いた機体の、補助の噴射口など)は、型ではなくモデルに書く: `ModelDef("型", label=..., points=("ExhaustL", "ExhaustR"))`。型の `points` に足すと、その部品の無いモデルが止まる。
 
 ## 6. 大きさとデフォルメ
 
@@ -139,5 +165,6 @@ Section(center, size)        # size は世界軸での全幅 (X, Y, Z)。軸方�
 - **ローポリの箱は角を落とす。** 面取りが無いと「工業製品の部品」ではなく「積み木」に見える。逆に面取りまで滑らかにすると石鹸のように見える(角は立てる)
 - 細い部品(用心鉄・紐)の太さは、太い部品の寸法に比例させる。固定値だと全体を太らせたときに針金のように残る
 - 色は単色で塗り分け、材質のスロットは全モデルで共有する(ドローコールをまとめる)。同じ名前の材質は Unity で1つにまとまるので、名前が同じなら値も同じにする
+- 光らせたい面は `Material(..., emission=1.5)`(color の色で光る)。URP の Lit に発光として入ることを Unity 6000.3 で確かめた
 - 床の市松模様のような模様は、テクスチャではなく面ごとに材質を交互に割り当てても作れる
 - 同じ位置に2枚の面を置くと描画を奪い合って縞が出る(Zファイティング)。重ねる板は少し浮かせる(PandoraJack の壁の帯は 5mm)

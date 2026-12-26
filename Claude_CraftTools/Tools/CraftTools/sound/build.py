@@ -64,7 +64,7 @@ class _Output:
 
     name: str
     folder: str
-    expected_samples: int | None  # 長さが決まっているもの(ループ曲・イントロ)だけ持つ
+    expected_samples: int | None  # 長さが決まっているもの(ループ曲・イントロ・鳴らし続ける SE)だけ持つ
 
 
 @dataclass(frozen=True)
@@ -107,7 +107,7 @@ def collect_jobs(defs: ModuleType) -> list[_Job]:
     for name, se in getattr(defs, "SE", {}).items():
         jobs.append(
             _Job(
-                (_Output(name, "se", None),),
+                (_Output(name, "se", sfx.loop_samples(se)),),
                 lambda se=se, name=name: sfx.validate_se(se, name),
                 lambda seed, se=se, name=name: (sfx.render_se(se, seed, name),),
             )

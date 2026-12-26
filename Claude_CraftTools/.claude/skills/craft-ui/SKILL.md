@@ -5,7 +5,7 @@ description: ゲームで使う滑らかな2Dの画像(UI の枠・帯・ボタ�
 
 # craft-ui — UI・カードなどの滑らかな画像を描く
 
-このプロジェクトには、過去のゲーム制作(PandoraJack・Gohassha)で使った UI 画像のツールが入っている。画像は **データ(定義ファイル)→ 描画 → PNG** で作り、手で PNG を編集しない。作り直しはいつでも定義から再生成できる。
+このプロジェクトには、過去のゲーム制作(PandoraJack・Gohassha・AirFun)で使った UI 画像のツールが入っている。画像は **データ(定義ファイル)→ 描画 → PNG** で作り、手で PNG を編集しない。作り直しはいつでも定義から再生成できる。
 
 | 場所 | 中身 |
 |---|---|
@@ -15,6 +15,7 @@ description: ゲームで使う滑らかな2Dの画像(UI の枠・帯・ボタ�
 | `Tools/CraftTools/CHANGES.md` | 本体を直すときの規則と、このプロジェクトで入れた改造の記録 |
 | `Tools/CraftTools/samples/pandorajack_ui/` | 手本: トランプ 53 枚・UI の部品 22 枚(帯・枠・ウィンドウ・ロゴ・文字・粒・集中線など)・画面のように組んだ見本 14 枚・部品ごとの検証 |
 | `Tools/CraftTools/samples/gohassha_ui/` | 手本: 3D の部屋のモニター(Canvas を RenderTexture に描いて貼る画面)に重ねるパネル2枚(ベゼル・縁の暗がり・走査線・ガラスの映り込み・四隅の枠)と砂嵐、スカイボックスの空のパノラマ4枚(晴れ・薄曇り・曇天・荒天)。画素ごとの距離・向きで描く作り方(`ui/field.py`) |
+| `Tools/CraftTools/samples/airfun_ui/` | 手本: 飛行シューティングの部品 30 枚。白で描いて Unity で色を掛ける飛行中の表示(照準・敵の方向・ロックオン・ゲージ)、おもちゃのステッカー風の板・ボタン・スライダーのつまみ・カーソル、傾けて並べたロゴ、イベントの横断幕、タッチ操作のスティックとボタン |
 | `Assets/UI/Generated/` | 書き出し先(PNG と `ui.json`)。build.py が上書きする |
 | `Tools/CraftData/preview/ui/` | 確認用(組ごとの一覧 PNG・`preview_only/` の見本・`index.html`)。Unity には取り込ませない |
 
@@ -49,6 +50,8 @@ sh Tools/CraftTools/setup.sh
 | 枠・帯・ウィンドウ・ボタン(図形の組み合わせ) | 出力の 4 倍で描いて `shrink` で縮める。寸法は大きさに対する割合で持つ | `ui_draw.py` の `make_cutin_band`・`make_score_frame` |
 | 9スライスで伸ばす枠 | 縁の幅(px)の内側を一様な地にする。`still(..., slice_border=縁の幅)` で一覧に `sliceBorder` が書かれる | `ui_draw.make_message_window`・`make_plate` |
 | Unity で色を掛ける粒・光・線 | 白で描き、形は不透明度で表す。縁は透明にする | `ui_draw.make_moth`・`make_hope_sparkle`・`make_soft_glow` |
+| 何に重なるか分からない飛行中・戦闘中の表示(照準・矢印・枠) | 同じ形を暗い色で一回り太く描いてから、白で描く。Unity で色を掛けても縁は暗いまま残り、白い雲の上でも消えない | `samples/airfun_ui/airfun_hud_draw.py` の `_outlined` |
+| 指で触る操作部品(スティック・撃つボタン) | 置いてあるだけの台は半透明の暗い地と白い線、触る物だけを色付きで厚みのある物にする。どこを触ればよいかが説明なしで分かる | `samples/airfun_ui/airfun_touch_draw.py` |
 | ロゴ・決め台詞の文字 | フォントを手本の `fonts/` のように同梱し、`fit_font_size` で幅に合わせ、縁取り(stroke)で描く。描く前に `require_glyphs` | `ui_draw.make_title_logo`・`make_hit_text` |
 | カード(上下どちらから見ても同じ絵柄) | 上半分を描いて 180 度回して重ねる。形は単位座標(高さ 1・中心が原点) | `card_draw.py` |
 | スカイボックスの空(2:1 のパノラマ) | `panorama_directions` で画素ごとの向きを求め、向きから色を式で決める。左右の端がつながるよう、経度について周期的な模様だけを使う | `samples/gohassha_ui/gohassha_sky_draw.py` |
@@ -107,7 +110,7 @@ Claude は確認用 PNG を Read で見られる。検査が通っても、見�
 
 ## ツールが足りないとき
 
-このツールは過去作(PandoraJack・Gohassha)の UI から作った出発点で、**コピーした時点でこのプロジェクトのもの**。作りたい見た目に合わなければ、ツールに絵を合わせるのではなく、ツール本体を直す。
+このツールは過去作(PandoraJack・Gohassha・AirFun)の UI から作った出発点で、**コピーした時点でこのプロジェクトのもの**。作りたい見た目に合わなければ、ツールに絵を合わせるのではなく、ツール本体を直す。
 
 - 次のどれかに当たったら、近い見た目で妥協せずに本体(`Tools/CraftTools/ui/`・`image/`)を直す: 定義の側に**汎用の描画関数**(角丸・グラデーション・影・ぼかしなど、この作品の絵柄と関係ない処理)を書き始めた / 書き出しの形(一覧の項目・確認用の画像)が**Unity 側の使い方に合わない**
 - 直す前に `Tools/CraftTools/CHANGES.md` を読み、その手順に従う。「変更前の結果」との比較は compare.py で行う

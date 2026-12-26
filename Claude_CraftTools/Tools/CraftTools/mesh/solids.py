@@ -1,4 +1,4 @@
-"""閉じた立体の汎用部品(道筋に沿う筒・輪・球).
+"""閉じた立体の汎用部品(道筋に沿う筒・輪・球・角を落としたブロック)と、置き方(向きを変える・曲げる).
 
 出典: Gohassha の Tools/CraftData/garments.py(眼鏡・ひげ・白髪・ヘルメット・首のリング)。2026-11-11 に移植。
 作風に関係ない幾何がプロジェクトの定義に自作されていたので、ここへ移した。計算は移植元と同じ。
@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
 from mesh.geometry import Vec3, cross, dot, normalize, sub
 
@@ -67,6 +68,45 @@ def ring_stack(rings: list[list[Vec3]], bottom: Vec3, top: Vec3) -> Solid:
         faces.append((bottom_index, k, j))
         faces.append((top_index, last + j, last + k))
     return outward(verts, faces)
+
+
+def mapped(solid: Solid, move: Callable[[Vec3], Vec3]) -> Solid:
+    """頂点を1つずつ move で動かした立体(まっすぐ作ったブロックを、輪やアーチに沿わせて曲げる)."""
+    verts, faces = solid
+    return outward([move(v) for v in verts], faces)
+
+
+def placed(solid: Solid, position: Vec3, yaw: float = 0.0, tilt: tuple[float, float] = (0.0, 0.0), size: float = 1.0) -> Solid:
+    """同じ形を、大きさと向きを変えて置く。角度はラジアン。大きさ → 傾き(X 軸・Y 軸まわり) → 向き(Z 軸まわり) → 位置の順にかける."""
+    (sx, cx), (sy, cy), (sz, cz) = ((math.sin(a), math.cos(a)) for a in (*tilt, yaw))
+
+    def move(v: Vec3) -> Vec3:
+        x, y, z = v[0] * size, v[1] * size, v[2] * size
+        y, z = y * cx - z * sx, y * sx + z * cx
+        x, z = x * cy + z * sy, -x * sy + z * cy
+        x, y = x * cz - y * sz, x * sz + y * cz
+        return (x + position[0], y + position[1], z + position[2])
+
+    return mapped(solid, move)
+
+
+def brick(size: Vec3, chamfer: float, segments: int = 1) -> Solid:
+    """12本の辺をすべて斜めに落とした直方体(石のブロック・積み木)。中心が原点.
+
+    segments は X 方向の分割数。曲げるとき(`mapped`)に増やす。
+    """
+    hx, hy, hz = (length * 0.5 for length in size)
+    if not 0.0 < chamfer * 2.0 < min(hx, hy, hz):
+        raise ValueError(f"角を落とす幅 {chamfer} は、0 より大きく、いちばん短い辺の 1/4({min(hx, hy, hz) * 0.5})より小さくする")
+
+    def ring(x: float, inset: float) -> list[Vec3]:
+        y1, z1 = hy - inset, hz - inset
+        y0, z0 = y1 - chamfer, z1 - chamfer
+        return [(x, y1, -z0), (x, y1, z0), (x, y0, z1), (x, -y0, z1), (x, -y1, z0), (x, -y1, -z0), (x, -y0, -z1), (x, y0, -z1)]
+
+    inner = hx - chamfer
+    middle = [ring(-inner + 2.0 * inner * i / segments, 0.0) for i in range(segments + 1)]
+    return ring_stack([ring(-hx, chamfer), *middle, ring(hx, chamfer)], (-hx, 0.0, 0.0), (hx, 0.0, 0.0))
 
 
 def path_tube(path: list[Vec3], radii: list[tuple[float, float]], segments: int) -> Solid:

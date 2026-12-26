@@ -311,6 +311,8 @@ MALLET_PRESETS: dict[str, MalletPreset] = {
         ((0.5, 0.55, 0.6), (1.0, 1.0, 1.0), (1.19, 0.6, 1.2), (1.5, 0.35, 1.5), (2.0, 0.5, 1.7), (2.51, 0.25, 2.2), (3.0, 0.18, 2.8)),
         0.15, 0.006, 8.0,
     ),
+    # ティンパニ。皮の響きは本来ばらばらに並ぶが、下の釜の空気が効いて 1・1.5・2・2.44 倍にそろい、音程のある太鼓になる
+    "timpani": MalletPreset(((1.0, 1.0, 1.0), (1.5, 0.55, 1.4), (1.99, 0.4, 1.8), (2.44, 0.22, 2.4), (2.9, 0.12, 3.0)), 0.45, 0.012, 7.0),
 }
 MALLET_REFERENCE_HZ = 523.25  # 上のド。decay はこの高さの基音の減衰時間として指定する(高い歯ほど短く鳴る)
 
@@ -703,12 +705,44 @@ def make_dungeon_ir(length_sec: float, decay_sec: float, rng: np.random.Generato
     return ir / np.sqrt(np.sum(ir**2, axis=0, keepdims=True))
 
 
+# 屋外の響き(make_outdoor_ir)。壁が無いので密な残響は返らず、離れた物から暗くなった音がまばらに、遅れて転がるように返る。
+# 爆発・砲声が「部屋の中」で鳴って聞こえないようにするためのもの
+OUTDOOR_ECHOES = 9
+OUTDOOR_ECHO_SPAN_SEC = (0.09, 0.95)
+OUTDOOR_ECHO_SPREAD_SEC = 0.045  # 1つの返りの、時間のにじみ(地形はでこぼこなので、くっきりしたやまびこにはならない)
+OUTDOOR_NEAR_HZ = 3500.0  # 近くから返る音の明るさ。遠くほど空気が高い音を吸う
+OUTDOOR_FAR_HZ = 420.0
+OUTDOOR_ECHO_FADE = 12.0  # 遠い返りほど小さくする速さ。小さくすると、最後の返りの後で音が壁のように途切れる
+OUTDOOR_BED = 0.12  # まばらな返りの間を埋める、低いうなりの量
+
+
+def make_outdoor_ir(length_sec: float, decay_sec: float, rng: np.random.Generator) -> np.ndarray:
+    """屋外のインパルス応答。遅れて返るまばらなこだま + 低く長く残るうなり。遠い返りほど暗く小さい."""
+    n = int(length_sec * SAMPLE_RATE)
+    t = np.arange(n) / SAMPLE_RATE
+    ir = lowpass(rng.standard_normal((n, 2)), OUTDOOR_FAR_HZ) * OUTDOOR_BED
+    ir *= (np.exp(-t * 6.9 / decay_sec) * np.minimum(t / 0.25, 1.0))[:, None]
+    for ch in range(2):
+        for at in np.sort(rng.uniform(*OUTDOOR_ECHO_SPAN_SEC, OUTDOOR_ECHOES)):
+            far = at / OUTDOOR_ECHO_SPAN_SEC[1]
+            m = int(OUTDOOR_ECHO_SPREAD_SEC * (0.5 + far) * 5 * SAMPLE_RATE)
+            burst_t = np.arange(m) / SAMPLE_RATE
+            burst = rng.standard_normal(m) * np.exp(-burst_t / (OUTDOOR_ECHO_SPREAD_SEC * (0.5 + far))) * np.minimum(burst_t / 0.004, 1.0)
+            burst = lowpass(burst, OUTDOOR_NEAR_HZ * (OUTDOOR_FAR_HZ / OUTDOOR_NEAR_HZ) ** far)
+            start = int(at * SAMPLE_RATE)
+            end = min(start + m, n)
+            if start < end:
+                ir[start:end, ch] += burst[: end - start] * np.exp(-at * OUTDOOR_ECHO_FADE / decay_sec) * rng.uniform(0.6, 1.0)
+    return ir / np.sqrt(np.sum(ir**2, axis=0, keepdims=True))
+
+
 # 残響の部屋の名前 → インパルス応答を作る関数 (長さ秒, 減衰秒, 乱数)。曲(arranger)と SE(sfx)が同じ表を使う。
 # 部屋を足すときはここに1行足す(長さと減衰の決め方は、曲は Song.reverb_decay、SE は sfx._SE_SPACE_TIMES)
 REVERB_SPACES: dict[str, Callable[[float, float, np.random.Generator], np.ndarray]] = {
     "plain": make_reverb_ir,
     "hall": make_hall_ir,
     "dungeon": make_dungeon_ir,
+    "outdoor": make_outdoor_ir,
 }
 
 

@@ -100,11 +100,13 @@ def _views(center: Vector, size: Vector) -> dict[str, tuple[Vector, float]]:
         "side": (center + Vector((distance, 0.0, 0.0)), max(size.y, size.z) * FRAME_MARGIN),
         "top": (center + Vector((0.0, TOP_VIEW_NUDGE, distance)), max(size.x, size.y) * FRAME_MARGIN),
         "quarter": (center + Vector((distance * 0.6, -distance * 0.6, distance * 0.45)), diagonal * FRAME_MARGIN),
+        # 後ろから追うカメラのゲームでは、いちばん長く見るのが後ろ姿になる
+        "back": (center + Vector((distance * 0.35, distance * 0.8, distance * 0.35)), diagonal * FRAME_MARGIN),
     }
 
 
 def render_model(out_dir: str, name: str, reference_height: float | None, show_textures: bool = False) -> list[str]:
-    """シーンにある描画対象のメッシュを**全部**、正面・側面・真上・斜めから描く。reference_height があれば、棒と並べた真横の図も描く.
+    """シーンにある描画対象のメッシュを**全部**、正面・側面・真上・斜め前・斜め後ろから描く。reference_height があれば、棒と並べた真横の図も描く.
 
     対象を受け取らずシーン全体を写すので、呼ぶ前にシーンを写したいものだけにしておく(build.py は描く前に作り直している)。
     """

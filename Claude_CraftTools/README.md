@@ -9,7 +9,7 @@ Unity プロジェクトにコピーすると、Claude Code が過去のゲー�
 | スキル | できること | 状態 |
 |---|---|---|
 | `craft-sound` | SE・BGM・ジングルを合成して WAV に書き出す | 使える |
-| `craft-model` | 3Dモデル(武器・道具・家具など変形しない物)を Blender で生成して FBX に書き出す | 使える |
+| `craft-model` | 3Dモデル(武器・道具・家具・乗り物・島や岩などの景色。骨で変形しない物)を Blender で生成して FBX に書き出す | 使える(当たり判定の粗い形を Unity で Collider に替えるには、`Tools/CraftTools/unity/` の雛形をコピーして使う) |
 | `craft-character` | 人型キャラクター(素体・顔・髪・服・表情、Humanoid のボーンとウェイト付き)を生成して FBX とテクスチャに書き出す。モーション(姿勢のキー・物へ手を伸ばす IK・しゃがむ・座る・卓に手を置く)も作って FBX に書き出す | 使える(モーションは固定キャストの人物のみ。Humanoid の取り込みとモーションのリターゲットは Gohassha で使用済み) |
 | `craft-sprite` | 2Dのドット絵(横向き・8方向の見下ろしのキャラや敵のアニメ・エフェクト・背景)を描いて PNG のシートと一覧 json に書き出す | 使える(Unity の自動の取り込みと再生は `Tools/CraftTools/unity/` の雛形をコピーして使う。Unity 上での動作は未確認) |
 | `craft-ui` | UI の枠・カード・ロゴなどの滑らかな2Dの絵を描いて PNG と一覧 json に書き出す | 使える(Unity での自動の取り込みは未作成) |
@@ -63,7 +63,7 @@ Unity のルートが見つからないときは、書き出しの最後に「�
 
 ## 使い方
 
-Claude Code に普通に頼む。例: 「ジャンプの SE を作って」「タイトル画面の BGM を作って」「被弾音をもっと重く」「剣のモデルを作って」「宝箱が欲しい」「プレイヤーキャラを4人作って」「兵士の見た目を体格違いで」「敵のドット絵を作って」「斬撃のエフェクトが欲しい」「草原の背景タイル」「メッセージウィンドウの枠を作って」「タイトルロゴが欲しい」
+Claude Code に普通に頼む。例: 「ジャンプの SE を作って」「タイトル画面の BGM を作って」「被弾音をもっと重く」「剣のモデルを作って」「宝箱が欲しい」「飛行機と、付け替えられるエンジンを作って」「プレイヤーキャラを4人作って」「兵士の見た目を体格違いで」「敵のドット絵を作って」「斬撃のエフェクトが欲しい」「草原の背景タイル」「メッセージウィンドウの枠を作って」「タイトルロゴが欲しい」
 
 ### 見て・聞いて、直しを頼む
 
@@ -99,12 +99,12 @@ Tools/CraftTools/               ツール本体。コピー後はプロジェク
   image/                        2D画像の共通処理(シート・検査・一覧 json・確認用画像・候補の見比べページ・比較ツール compare.py)
   sprite/                       ドット絵の描画(キャンバス・形と塗り・部位リグ・8方向の疑似3D・動きの時間・エフェクト・つながる背景)と書き出し
   ui/                           滑らかな絵の描画の補助(縮小・画素ごとの距離で描く・色の掛け方・9スライス・文字と字形の照合・読み直しの検証)と書き出し
-  mesh/                         形の組み立てと検証(bpy なし)
+  mesh/                         形の組み立てと検証(bpy なし。断面を並べた筒・丸い翼・曲面に沿う板・溶け合う丸い形)
   blender/                      Blender の共通処理(run.sh・材質・FBX・プレビュー)
   model/                        モデルの定義・検証(check.py)・書き出し(build.py)
   character/                    キャラクターの素体・顔・髪・定義・検証(check.py)・書き出し(build.py)・モーションの書き出し(anim_build.py)
   review/                       絵・動き・音を確かめて赤入れする画面(serve.py)と、赤入れを読む入口(notes.py)
-  unity/                        Unity 側の C# の雛形(ドット絵の自動の取り込みと再生。Assets/ へコピーして使う。手順は中の README.md)
+  unity/                        Unity 側の C# の雛形(ドット絵の自動の取り込みと再生、モデルの当たり判定。Assets/ へコピーして使う。手順は中の README.md)
   samples/                      過去作の定義(手本)
   templates/                    新しいプロジェクト用のひな形
 Tools/CraftData/                プロジェクトごとのデータ(初回に Claude が作る)。何を作るかはここ、どう作るかは CraftTools
@@ -153,8 +153,8 @@ Claude Code に「model_defs.py を新しい形式に移行して」と頼んで
 
 ## 出典
 
-- 音源: BattleAI(`tools/soundgen`)、PairPro(`tools/make_se.py`)、Gohassha(生楽器寄りの音色・スウィング・ストローク・物理的な SE と、その音の定義。このツールを最初に使った作品からの逆輸入)、星紡ぎの振り子(ピアノ・弓で弾く弦・ホールの残響・ペダル・声部をつなぐ和音と、室内楽の3曲の定義。楽器をツールにある音色から選んで電子っぽくなった経緯と、その対策の手順書)、MagicDungeon(叩く板・吹く楽器・3拍子・石の地下室の残響・よれ・きらめきとはぜる音・層ごとの歪みと左右の移動と、SE 61個・BGM 6曲の定義)
-- 3Dモデル: SOLDUSK(`Tools/ModelGen` の武器)、PandoraJack(`Tools/AssetGen` の家具)、3DModelCreater(落とし穴)、Gohassha(ロケット・管制室・発射場・街の定義と、FBX の材質の並びの扱い)
+- 音源: BattleAI(`tools/soundgen`)、PairPro(`tools/make_se.py`)、Gohassha(生楽器寄りの音色・スウィング・ストローク・物理的な SE と、その音の定義。このツールを最初に使った作品からの逆輸入)、星紡ぎの振り子(ピアノ・弓で弾く弦・ホールの残響・ペダル・声部をつなぐ和音と、室内楽の3曲の定義。楽器をツールにある音色から選んで電子っぽくなった経緯と、その対策の手順書)、MagicDungeon(叩く板・吹く楽器・3拍子・石の地下室の残響・よれ・きらめきとはぜる音・層ごとの歪みと左右の移動と、SE 61個・BGM 6曲の定義)、AirFun(金管・エレキベース・生のドラムセット・奏法の印・屋外の残響・継ぎ目なく鳴らし続ける SE と、SE 92個・BGM 6曲・ジングル1つの定義)
+- 3Dモデル: SOLDUSK(`Tools/ModelGen` の武器)、PandoraJack(`Tools/AssetGen` の家具)、3DModelCreater(落とし穴)、Gohassha(ロケット・管制室・発射場・街の定義と、FBX の材質の並びの扱い)、AirFun(溶け合う丸い形・丸い翼・曲面に沿う板・組んだ姿のプレビュー・光る材質・当たり判定の子と、飛行機・敵機・島・遺跡・雲・空クジラなど 60 個の定義、`unity/` の当たり判定の取り込み)
 - ドット絵: MyRogueTD(`Tools/SpriteGen` のキャラ・敵・エフェクト・背景)、MyPlatformer(`Tools/SpriteGen`)、GRADIENT(`Tools/Sprites` の8方向の疑似3D・エフェクト・重ねた確認、`Tools/Stage` の背景、落とし穴)、MagicDungeon(誇張のイージング・伸び縮み・軌跡・残像・ばねの揺れ・霧散と崩れ・頭をカメラへ振る作り方、プレイヤー・骸骨・狼・魔法のエフェクト・つながる壁の定義、落とし穴)、HoutiDungeon(不透明の板・光のにじみ・候補の見比べページ、体形の違う4人の定義、落とし穴)。Unity の雛形(`unity/`)は、この2作の取り込みスクリプトから
-- UI 画像: PandoraJack(`Tools/AssetGen` のトランプ・UI の部品・確認用の見本・検証、落とし穴)。同梱のフォントは Cinzel と M+ FONTS の MPLUS1-Black(どちらも SIL Open Font License 1.1。ライセンスは `samples/pandorajack_ui/fonts/`)。Gohassha(`Tools/CraftData/make_monitor_art.py` のモニターに重ねるパネルと砂嵐、`make_skybox.py` の空のパノラマ、画素ごとの距離・向きで描く作り方)
+- UI 画像: PandoraJack(`Tools/AssetGen` のトランプ・UI の部品・確認用の見本・検証、落とし穴)。同梱のフォントは Cinzel と M+ FONTS の MPLUS1-Black(どちらも SIL Open Font License 1.1。ライセンスは `samples/pandorajack_ui/fonts/`)。Gohassha(`Tools/CraftData/make_monitor_art.py` のモニターに重ねるパネルと砂嵐、`make_skybox.py` の空のパノラマ、画素ごとの距離・向きで描く作り方)。AirFun(飛行中の表示・ステッカー風の画面の部品・ロゴ・タッチ操作の部品 30 枚の定義)。同梱のフォントは源柔ゴシックX(SIL Open Font License 1.1。ライセンスは `samples/airfun_ui/fonts/`)
 - キャラクター: PandoraJack(`Tools/AssetGen/character` の素体・顔・髪・リグ・4人、`anim_spec.py`・`build_anims.py` の座ったモーション9クリップと毎フレーム解き直す作り方)、SOLDUSK(`Tools/ModelGen` の体格キー・軍服)、3DModelCreater(落とし穴)、Gohassha(頭頂の形・髪なし・頭の部品と頭の別メッシュ・表情・親指・モーションの書き出しと6人とモーション3組の定義。このツールを最初に使った作品からの逆輸入)

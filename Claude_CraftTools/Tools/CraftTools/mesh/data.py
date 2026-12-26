@@ -51,6 +51,10 @@ class MeshData(PartBuilders):
     parts: list[PartRange] = field(default_factory=list)
     points: dict[str, Vec3] = field(default_factory=dict)  # 取り付け位置。FBX では空のオブジェクトになる
     children: list[MeshData] = field(default_factory=list)
+    # 当たり判定に使う粗い形。FBX には入るが、プレビューには描かない(Unity 側で Renderer を外し、Collider に使う)
+    collision: bool = False
+    # これより急な角は立てる(ラジアン)。math.pi なら、どんな角も丸く見せる(シェーダーで面を外へ押し出す雲など、角が割れると困る物)
+    smooth_angle: float = SMOOTH_ANGLE
 
     def add_part(
         self,

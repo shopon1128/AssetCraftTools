@@ -16,11 +16,14 @@ class Material:
     color: tuple[float, float, float]
     metallic: float = 0.0
     smoothness: float = 0.5
+    emission: float = 0.0  # 発光の強さ。color の色で光る(0 = 光らない)
 
     def problems(self) -> list[str]:
         """値の範囲の誤り(無ければ空)."""
         if len(self.color) != 3 or not all(0.0 <= c <= 1.0 for c in self.color):
             return [f"color は sRGB の (R, G, B) を 0〜1 で書く({self.color})"]
+        if self.emission < 0.0:
+            return [f"emission は 0 以上({self.emission})"]
         return []
 
     def to_json(self, name: str) -> dict:

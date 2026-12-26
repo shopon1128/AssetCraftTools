@@ -6,13 +6,14 @@
 実寸の数字を入れて大きすぎる)を書き出しより前に止める。
 
 - check_shape: 面積 0 の面・閉じた部品の穴・面の向きの不揃い・内向き(子も再帰的に)
-- check_names: メッシュ・取り付け位置の名前の重なり
+- check_names: メッシュ・取り付け位置の名前の重なり、当たり判定の形の名前
 - check_materials: 定義に無い材質
 - ModelRule / PointRule: 型ごとに並べる規則(SizeRange・OriginInside・MaxFaces / AtFront・InsidePart)
 """
 
 from __future__ import annotations
 
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
@@ -23,6 +24,9 @@ from mesh.geometry import EPS, Vec3, bounds, face_normal_area
 POSITION_EPS: float = 1.0e-4
 
 _AXIS_INDEX: dict[str, int] = {"x": 0, "y": 1, "z": 2}
+
+# 当たり判定の形の名前。unity/Editor/GeneratedModelImporter.cs の COLLISION_NAME と合わせる
+COLLISION_NAME_PATTERN = re.compile(r"Col[0-9]+")
 
 
 class CheckError(Exception):
@@ -94,11 +98,16 @@ def check_names(mesh: MeshData) -> str:
 
     Blender では同じ名前のオブジェクトを作ると `.001` が付き、その名前のまま FBX に入る(Unity で名前で探すと見つからない)。
     書き出す前のこの段階で止める。
+    当たり判定の形(collision=True)の名前もここで見る。FBX には印が残らず、Unity 側は名前だけで見分けるため、
+    名前が違うと Collider にならないうえ、粗い形が見えたまま残る。
     """
     names = [node.name for node in mesh.walk()] + [p for node in mesh.walk() for p in node.points]
     duplicates = sorted({n for n in names if names.count(n) > 1})
     if duplicates:
         raise CheckError(f"{mesh.name}: メッシュ・取り付け位置の名前が重なっている: {duplicates}")
+    misnamed = [node.name for node in mesh.walk() if node.collision and not COLLISION_NAME_PATTERN.fullmatch(node.name)]
+    if misnamed:
+        raise CheckError(f"{mesh.name}: 当たり判定の形の名前は Col1, Col2, … にする(Unity 側が名前で見分ける): {misnamed}")
     return f"名前の重なりなし(メッシュ {len(mesh.walk())} / 取り付け位置 {len(names) - len(mesh.walk())})"
 
 
@@ -197,15 +206,19 @@ class AtFront(PointRule):
 
 @dataclass(frozen=True)
 class InsidePart(PointRule):
-    """指定した部品の外接箱の中にあるか(左手で支える位置など)."""
+    """指定した部品の外接箱の中にあるか(左手で支える位置など).
+
+    axes で調べる軸を絞れる。前後2つの輪で抱える物の中心のように、部品の間にあるのが正しい向きは外す(例: axes="xz")。
+    """
 
     part: str
+    axes: str = "xyz"
 
     def check(self, mesh: MeshData, name: str, point: Vec3) -> str:
         lo, hi = _part_bounds(mesh, self.part)
-        if not all(lo[i] - POSITION_EPS <= point[i] <= hi[i] + POSITION_EPS for i in range(3)):
-            raise CheckError(f"{mesh.name}: {name} が部品 '{self.part}' の外にある")
-        return f"{name} が部品 '{self.part}' の中にある"
+        if not all(lo[i] - POSITION_EPS <= point[i] <= hi[i] + POSITION_EPS for i in (_AXIS_INDEX[axis] for axis in self.axes)):
+            raise CheckError(f"{mesh.name}: {name} が部品 '{self.part}' の外にある(調べた軸 {self.axes})")
+        return f"{name} が部品 '{self.part}' の中にある" + ("" if self.axes == "xyz" else f"(軸 {self.axes})")
 
 
 def _part_bounds(mesh: MeshData, part: str) -> tuple[Vec3, Vec3]:
