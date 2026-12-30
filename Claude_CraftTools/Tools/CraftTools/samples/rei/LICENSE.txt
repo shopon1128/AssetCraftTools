@@ -1,0 +1,26 @@
+レイ(このフォルダの手本のキャラクター)の権利について
+
+Copyright (c) 2026 しょぽん (shopon1128). All rights reserved.
+
+次の物は、このツールの MIT License の対象外です。
+
+- 設定画(sheets/ の画像)
+- レイのキャラクターデザイン(顔・髪・服などの見た目)と、このフォルダの定義から作られるレイの3Dモデル・テクスチャ・画像
+
+できること
+- ツールの動作を確かめるために、手元でレイを組み立てること
+- 定義ファイル(rei_*.py)を書き方の見本として写し、線・色・模様を自分のキャラクターの物に書き換えて使うこと
+
+できないこと(許可が要ること)
+- レイや設定画を、そのまま、または改変して、作品に使うこと・配ること・販売すること
+
+----------------------------------------------------------------------
+
+The character "Rei" is NOT covered by the MIT License of this tool.
+
+This applies to the design sheets (images in sheets/), the character design, and any 3D models,
+textures or images of Rei generated from the definitions in this folder.
+
+You may build Rei locally to try out the tool, and you may copy the definition files (rei_*.py) as a
+template, provided you replace the traced lines, colors and patterns with those of your own character.
+Any other use, modification or redistribution of Rei or the design sheets requires permission.

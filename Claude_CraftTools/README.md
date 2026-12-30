@@ -11,6 +11,7 @@ Unity プロジェクトにコピーすると、Claude Code が過去のゲー�
 | `craft-sound` | SE・BGM・ジングルを合成して WAV に書き出す | 使える |
 | `craft-model` | 3Dモデル(武器・道具・家具・乗り物・島や岩などの景色。骨で変形しない物)を Blender で生成して FBX に書き出す | 使える(当たり判定の粗い形を Unity で Collider に替えるには、`Tools/CraftTools/unity/` の雛形をコピーして使う) |
 | `craft-character` | 人型キャラクター(素体・顔・髪・服・表情、Humanoid のボーンとウェイト付き)を生成して FBX とテクスチャに書き出す。モーション(姿勢のキー・物へ手を伸ばす IK・しゃがむ・座る・卓に手を置く)も作って FBX に書き出す | 使える(モーションは固定キャストの人物のみ。Humanoid の取り込みとモーションのリターゲットは Gohassha で使用済み) |
+| `craft-anime-character` | 設定画(三面図)をなぞって、アニメ調のキャラクターを1人ずつ作る。トゥーンの陰影と輪郭線・表情・揺れる髪と服・ポーズを、1つの専用ファイル(`.craftchar`)にして Unity へ渡す | 使える(URP 専用。作って確かめたのは手本のレイ1人で、ボブ以外の髪型は未検証。Unity は Mac の Editor でだけ確認。`Tools/CraftTools/unity/` の雛形をコピーして使う) |
 | `craft-sprite` | 2Dのドット絵(横向き・8方向の見下ろしのキャラや敵のアニメ・エフェクト・背景)を描いて PNG のシートと一覧 json に書き出す | 使える(Unity の自動の取り込みと再生は `Tools/CraftTools/unity/` の雛形をコピーして使う。Unity 上での動作は未確認) |
 | `craft-ui` | UI の枠・カード・ロゴなどの滑らかな2Dの絵を描いて PNG と一覧 json に書き出す | 使える(Unity での自動の取り込みは未作成) |
 | `craft-review` | 作った素材をブラウザで見て・動かして・聞いて、赤ペンとコメントを入れる。「確認して」と言うと Claude がそれを読んで直す | 使える(3D のモーションは決まった向きから描いた絵。3D を回しながらの確認は未作成) |
@@ -46,6 +47,8 @@ sh Tools/CraftTools/blender/run.sh Tools/CraftTools/model/build.py -- \
 sh Tools/CraftTools/blender/run.sh Tools/CraftTools/character/build.py -- \
     --defs Tools/CraftTools/samples/pandorajack/character_defs.py \
     --out /tmp/craft_character_check --preview /tmp/craft_character_check   # [CHARACTER-OK] が出れば成功
+Tools/CraftTools/.venv/bin/python -B Tools/CraftTools/anime/build.py \
+    --name rei --data Tools/CraftTools/samples/rei --head-only --out /tmp/craft_anime_check   # [ANIME-OK] が出れば成功
 ```
 
 ### 置き方と書き出し先
@@ -63,7 +66,7 @@ Unity のルートが見つからないときは、書き出しの最後に「�
 
 ## 使い方
 
-Claude Code に普通に頼む。例: 「ジャンプの SE を作って」「タイトル画面の BGM を作って」「被弾音をもっと重く」「剣のモデルを作って」「宝箱が欲しい」「飛行機と、付け替えられるエンジンを作って」「プレイヤーキャラを4人作って」「兵士の見た目を体格違いで」「敵のドット絵を作って」「斬撃のエフェクトが欲しい」「草原の背景タイル」「メッセージウィンドウの枠を作って」「タイトルロゴが欲しい」
+Claude Code に普通に頼む。例: 「ジャンプの SE を作って」「タイトル画面の BGM を作って」「被弾音をもっと重く」「剣のモデルを作って」「宝箱が欲しい」「飛行機と、付け替えられるエンジンを作って」「プレイヤーキャラを4人作って」「兵士の見た目を体格違いで」「この設定画の女の子を3Dモデルにして」「敵のドット絵を作って」「斬撃のエフェクトが欲しい」「草原の背景タイル」「メッセージウィンドウの枠を作って」「タイトルロゴが欲しい」
 
 ### 見て・聞いて、直しを頼む
 
@@ -88,6 +91,7 @@ Tools/CraftTools/.venv/bin/python Tools/CraftTools/review/serve.py --open   # �
 .claude/skills/craft-sound/     スキル(手順・レシピ・譜面の書き方)
 .claude/skills/craft-model/     スキル(手順・モデルの書き方・落とし穴)
 .claude/skills/craft-character/ スキル(手順・キャラクターと服の書き方・落とし穴)
+.claude/skills/craft-anime-character/ スキル(手順・設定画のなぞり方・落とし穴)
 .claude/skills/craft-sprite/    スキル(手順・ドット絵の書き方・落とし穴)
 .claude/skills/craft-ui/        スキル(手順・UI 画像の書き方・落とし穴)
 .claude/skills/craft-review/    スキル(確認画面の渡し方・赤入れの読み方)
@@ -103,8 +107,9 @@ Tools/CraftTools/               ツール本体。コピー後はプロジェク
   blender/                      Blender の共通処理(run.sh・材質・FBX・プレビュー)
   model/                        モデルの定義・検証(check.py)・書き出し(build.py)
   character/                    キャラクターの素体・顔・髪・定義・検証(check.py)・書き出し(build.py)・モーションの書き出し(anim_build.py)
+  anime/                        設定画をなぞって作る、アニメ調のキャラクター(形・表情・骨・揺れる布と髪・ポーズを組む build.py と、Unity へ書き出す export.py)
   review/                       絵・動き・音を確かめて赤入れする画面(serve.py)と、赤入れを読む入口(notes.py)
-  unity/                        Unity 側の C# の雛形(ドット絵の自動の取り込みと再生、モデルの当たり判定。Assets/ へコピーして使う。手順は中の README.md)
+  unity/                        Unity 側の雛形(ドット絵の自動の取り込みと再生、モデルの当たり判定、アニメ調のキャラクターの取り込みとシェーダー。Assets/ へコピーして使う。手順は中の README.md)
   samples/                      過去作の定義(手本)
   templates/                    新しいプロジェクト用のひな形
 Tools/CraftData/                プロジェクトごとのデータ(初回に Claude が作る)。何を作るかはここ、どう作るかは CraftTools
@@ -113,6 +118,7 @@ Tools/CraftData/                プロジェクトごとのデータ(初回に C
   sprite_defs.py                ドット絵の定義(組み立て関数・データは同じフォルダに別ファイルで置いてよい)
   ui_defs.py                    UI 画像の定義(寸法と色・描く関数・見本・検証は同じフォルダに別ファイルで置いてよい)
   character_defs.py, garments.py キャラクターの定義と服の組み立て関数
+  <名前>_defs.py ほか           アニメ調のキャラクターの定義(1人につき5つ: _defs・_face・_outfit・_outfit_paint・_rig)。設定画は sheets/<名前>/
   anim_defs.py                  モーションの定義(人物ごとに分けてよい。例: astronaut_anim_defs.py)
   preview/                      確認用の画像(ツールが書き出す)
   review/                       赤入れ(open/ が未対応、done/ が対応済み)
@@ -157,4 +163,4 @@ Claude Code に「model_defs.py を新しい形式に移行して」と頼んで
 - 3Dモデル: SOLDUSK(`Tools/ModelGen` の武器)、PandoraJack(`Tools/AssetGen` の家具)、3DModelCreater(落とし穴)、Gohassha(ロケット・管制室・発射場・街の定義と、FBX の材質の並びの扱い)、AirFun(溶け合う丸い形・丸い翼・曲面に沿う板・組んだ姿のプレビュー・光る材質・当たり判定の子と、飛行機・敵機・島・遺跡・雲・空クジラなど 60 個の定義、`unity/` の当たり判定の取り込み)
 - ドット絵: MyRogueTD(`Tools/SpriteGen` のキャラ・敵・エフェクト・背景)、MyPlatformer(`Tools/SpriteGen`)、GRADIENT(`Tools/Sprites` の8方向の疑似3D・エフェクト・重ねた確認、`Tools/Stage` の背景、落とし穴)、MagicDungeon(誇張のイージング・伸び縮み・軌跡・残像・ばねの揺れ・霧散と崩れ・頭をカメラへ振る作り方、プレイヤー・骸骨・狼・魔法のエフェクト・つながる壁の定義、落とし穴)、HoutiDungeon(不透明の板・光のにじみ・候補の見比べページ、体形の違う4人の定義、落とし穴)。Unity の雛形(`unity/`)は、この2作の取り込みスクリプトから
 - UI 画像: PandoraJack(`Tools/AssetGen` のトランプ・UI の部品・確認用の見本・検証、落とし穴)。同梱のフォントは Cinzel と M+ FONTS の MPLUS1-Black(どちらも SIL Open Font License 1.1。ライセンスは `samples/pandorajack_ui/fonts/`)。Gohassha(`Tools/CraftData/make_monitor_art.py` のモニターに重ねるパネルと砂嵐、`make_skybox.py` の空のパノラマ、画素ごとの距離・向きで描く作り方)。AirFun(飛行中の表示・ステッカー風の画面の部品・ロゴ・タッチ操作の部品 30 枚の定義)。同梱のフォントは源柔ゴシックX(SIL Open Font License 1.1。ライセンスは `samples/airfun_ui/fonts/`)
-- キャラクター: PandoraJack(`Tools/AssetGen/character` の素体・顔・髪・リグ・4人、`anim_spec.py`・`build_anims.py` の座ったモーション9クリップと毎フレーム解き直す作り方)、SOLDUSK(`Tools/ModelGen` の体格キー・軍服)、3DModelCreater(落とし穴)、Gohassha(頭頂の形・髪なし・頭の部品と頭の別メッシュ・表情・親指・モーションの書き出しと6人とモーション3組の定義。このツールを最初に使った作品からの逆輸入)
+- キャラクター: PandoraJack(`Tools/AssetGen/character` の素体・顔・髪・リグ・4人、`anim_spec.py`・`build_anims.py` の座ったモーション9クリップと毎フレーム解き直す作り方)、SOLDUSK(`Tools/ModelGen` の体格キー・軍服)、3DModelCreater(落とし穴)、Gohassha(頭頂の形・髪なし・頭の部品と頭の別メッシュ・表情・親指・モーションの書き出しと6人とモーション3組の定義。このツールを最初に使った作品からの逆輸入)、DeepReyer(設定画をなぞるアニメ調のキャラクター `anime/` の全部、Unity の取り込み・トゥーンのシェーダー・布と髪の揺れ・確認用のシーン、レイの定義と設定画、落とし穴)。レイの設定画とキャラクターデザインは MIT の対象外(`samples/rei/LICENSE.txt`)

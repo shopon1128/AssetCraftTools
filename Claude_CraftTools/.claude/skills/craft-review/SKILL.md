@@ -20,7 +20,7 @@ description: 作った素材(3Dモデル・キャラクター・モーション�
 |---|---|
 | `Tools/CraftTools/review/serve.py` | 確かめる画面(ユーザーが使う) |
 | `Tools/CraftTools/review/notes.py` | 赤入れを読む・対応済みにする(Claude が使う) |
-| `Tools/CraftData/preview/**/motion.json` | 動きの一覧。ドット絵の `build.py` が毎回書く。3D のモーションは `anim_build.py --motion` のときだけ書く |
+| `Tools/CraftData/preview/**/motion.json` | 動きの一覧。ドット絵の `build.py` が毎回書く。3D のモーションは `anim_build.py --motion`、アニメ調のキャラクターは `anime/build.py --clips` のときだけ書く |
 | `Tools/CraftData/review/open/` | まだ対応していない赤入れ |
 | `Tools/CraftData/review/done/` | 対応が済んだ赤入れ(消さずに残る) |
 
@@ -61,7 +61,7 @@ description: 作った素材(3Dモデル・キャラクター・モーション�
    - 「赤入れの後に作り直されている」と出たら、今の画像も Read し、まだ当てはまる指摘かを見る
    - 「描いたときの絵が残っていない」と出たら(作り直しと重なったとき)、赤の位置だけが数字で出る。今の画像の同じ位置を見て見当を付け、コメントと合わなければ聞く
    - 線だけでコメントが無い・どちらとも取れるものは、推測で直さず、画像の名前を挙げてまとめて質問する。はっきりしているものは先に直してよい
-4. その素材のスキル(craft-model・craft-character・craft-sprite・craft-ui・craft-sound)の手順で、**定義**を直して書き出し直す。確認用画像や生成物を直接描き変えない。3D のモーションは、`--motion` を付けて書き出さないと画面の動きが前のまま残る
+4. その素材のスキル(craft-model・craft-character・craft-anime-character・craft-sprite・craft-ui・craft-sound)の手順で、**定義**を直して書き出し直す。確認用画像や生成物を直接描き変えない。3D のモーションは、`--motion` を付けて書き出さないと画面の動きが前のまま残る(アニメ調のキャラクターは `--clips`・`--poses`・`--turns`・`--faces`)
 5. 書き出し直した画像を Read し、指摘が直ったことを自分で確かめる(音は検査の通過と、何をどう変えたかの説明まで)
 6. 直し終えたものだけを対応済みにする(名前は list に出たもの):
    ```sh
